@@ -1,6 +1,7 @@
 {
   "version": "1.3.0",
   "name": "wapi",
+  "license": "GPL-3.0-only",
   "title": "WAPI",
   "description": "This API provides an interface for sending and receiving WhatsApp messages over a REST connection.",
   "module": "index.ts",
