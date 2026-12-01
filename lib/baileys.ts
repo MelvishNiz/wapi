@@ -1,14 +1,14 @@
-import { rm } from "node:fs/promises";
 import NodeCache from "@cacheable/node-cache";
 import type { Boom } from "@hapi/boom";
-import makeWASocket, { type CacheStore, DisconnectReason, fetchLatestWaWebVersion, makeCacheableSignalKeyStore, useMultiFileAuthState, type WAConnectionState, type WAMessage } from "baileys";
+import makeWASocket, { type CacheStore, DisconnectReason, fetchLatestWaWebVersion, makeCacheableSignalKeyStore, type WAConnectionState, type WAMessage } from "baileys";
 import { GroupBotService } from "../services/group-bot.service";
+import { useSqliteAuthState } from "./auth-state";
+import { store } from "./db";
 import { logger } from "./logger";
 
-const savePath = "./credentials/auth_save";
 const msgRetryCounterCache = new NodeCache() as CacheStore;
 const processedCommandCache = new NodeCache({ stdTTL: 300 }) as CacheStore;
-const { state, saveCreds } = await useMultiFileAuthState(savePath);
+const { state, saveCreds, clearAll } = useSqliteAuthState(store.db);
 const startedAt = Math.floor(Date.now() / 1000);
 
 function getMessageTimestamp(message: WAMessage) {
@@ -70,7 +70,7 @@ const start = async () => {
         process.exit();
       } else {
         logger.info("Connection closed. You are logged out.");
-        await rm(savePath, { recursive: true, force: true });
+        clearAll();
         process.exit();
       }
     } else if (connection === "open") {

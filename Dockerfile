@@ -27,7 +27,7 @@ ENV TZ=Asia/Jakarta
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates \
   && rm -rf /var/lib/apt/lists/* \
-  && mkdir -p /app/credentials /app/db /app/logs
+  && mkdir -p /app/db /app/logs
 
 COPY --from=builder /app/server ./server
 COPY --from=builder /app/dist ./dist

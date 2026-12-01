@@ -70,7 +70,6 @@ docker build -t ghcr.io/melvishniz/wapi:latest .
 Data runtime disimpan di folder lokal:
 
 ```txt
-credentials/
 db/
 logs/
 ```
