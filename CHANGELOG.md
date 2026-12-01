@@ -1,3 +1,10 @@
+# [1.3.0](https://github.com/MelvishNiz/wapi/compare/v1.2.0...v1.3.0) (2026-12-01)
+
+
+### Features
+
+* **baileys:** update version and fix startup ([4f1617c](https://github.com/MelvishNiz/wapi/commit/4f1617c61182d2e2bb704b8013305d12d8b13564))
+
 # [1.2.0](https://github.com/MelvishNiz/wapi/compare/v1.1.0...v1.2.0) (2026-05-16)
 
 
