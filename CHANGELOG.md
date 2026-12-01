@@ -1,3 +1,16 @@
+# [1.4.0](https://github.com/MelvishNiz/wapi/compare/v1.3.0...v1.4.0) (2026-12-01)
+
+
+### Bug Fixes
+
+* **ci:** adjust release workflow and ci check ([18ac4c2](https://github.com/MelvishNiz/wapi/commit/18ac4c213e1c4bf92ebf0680de33e9d07cd9ccfe))
+
+
+### Features
+
+* **session:** migration file session to database sqlite ([d1b209b](https://github.com/MelvishNiz/wapi/commit/d1b209bf1deceaae22d0dce7fb5aaf8cb37cd612))
+* **ui:** new ui and adjust docker ([b29e2ff](https://github.com/MelvishNiz/wapi/commit/b29e2ff862c9592fbd4d7533862f420bdeefe302))
+
 # [1.3.0](https://github.com/MelvishNiz/wapi/compare/v1.2.0...v1.3.0) (2026-12-01)
 
 
