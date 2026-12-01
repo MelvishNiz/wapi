@@ -55,7 +55,7 @@ export const PanelController = new Elysia()
         expired: keys.filter((k) => k.expires_at && k.expires_at < now).length,
         recent: keys
           .filter((k) => k.last_used_at)
-          .sort((a, b) => b.last_used_at! - a.last_used_at!)
+          .sort((a, b) => (b.last_used_at ?? 0) - (a.last_used_at ?? 0))
           .slice(0, 5)
           .map((k) => ({ name: k.name, last_used_at: k.last_used_at })),
       },

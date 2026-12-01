@@ -54,14 +54,22 @@ const cards = computed(() => {
   const s = stats.value;
   return [
     { label: "Session", icon: "icon-[material-symbols--devices-rounded]", path: "/session", value: props.status.label, hint: `state ${props.data.state}` },
-    { label: "Bot commands", icon: "icon-[material-symbols--smart-toy-outline-rounded]", path: "/chat-bot", value: s?.commands.total, hint: `${s?.commands.enabled} enabled · ${s?.commands.webhook} webhook` },
+    {
+      label: "Bot commands",
+      icon: "icon-[material-symbols--smart-toy-outline-rounded]",
+      path: "/chat-bot",
+      value: s?.commands.total,
+      hint: `${s?.commands.enabled} enabled · ${s?.commands.webhook} webhook`,
+    },
     { label: "API keys", icon: "icon-[material-symbols--key-outline-rounded]", path: "/api-keys", value: s?.keys.total, hint: `${s?.keys.expired} expired` },
     { label: "Admins", icon: "icon-[material-symbols--group-outline-rounded]", path: "/admins", value: s?.admins, hint: "Full panel access" },
   ];
 });
 
 const duration = (sec: number) => {
-  const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
+  const d = Math.floor(sec / 86400),
+    h = Math.floor((sec % 86400) / 3600),
+    m = Math.floor((sec % 3600) / 60);
   return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`;
 };
 const ago = (ms: number) => `${duration(Math.max(60, (Date.now() - ms) / 1000))} ago`;
@@ -80,7 +88,9 @@ const server = computed(() =>
 const load = () =>
   axios
     .get("/panel/api/dashboard")
-    .then(({ data }) => (stats.value = data))
+    .then(({ data }) => {
+      stats.value = data;
+    })
     .catch(() => {});
 // ponytail: 30s poll; push via SSE if it needs to be live
 let timer: ReturnType<typeof setInterval>;

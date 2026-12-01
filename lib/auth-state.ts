@@ -18,7 +18,7 @@ export const useSqliteAuthState = (db: Database) => {
   const creds: AuthenticationCreds = read("creds") || initAuthCreds();
   const setTx = db.transaction((data: SignalDataSet) => {
     for (const type in data) {
-      const entries = data[type as keyof SignalDataTypeMap]!;
+      const entries = data[type as keyof SignalDataTypeMap] ?? {};
       for (const id in entries) {
         const value = entries[id];
         value ? write(keyOf(type, id), value) : delQ.run({ k: keyOf(type, id) });

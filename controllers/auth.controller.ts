@@ -12,7 +12,7 @@ export const credentials = t.Object({ username: t.String({ minLength: 3, maxLeng
 export const AuthController = new Elysia()
   .derive(({ request, cookie }) => ({
     startSession: (userId: number) =>
-      cookie[SESSION_COOKIE]!.set({
+      cookie[SESSION_COOKIE]?.set({
         value: store.createSession(userId),
         httpOnly: true,
         sameSite: "lax",
@@ -32,7 +32,8 @@ export const AuthController = new Elysia()
     "/auth/setup",
     async ({ body, startSession }) => {
       if (!(await store.createFirstUser(body.username.trim(), body.password))) throw status(409, "Setup already completed");
-      startSession((await store.verifyLogin(body.username.trim(), body.password))!);
+      const userId = await store.verifyLogin(body.username.trim(), body.password);
+      if (userId) startSession(userId);
       return { ok: true };
     },
     { body: credentials },
@@ -50,7 +51,7 @@ export const AuthController = new Elysia()
   .post("/auth/logout", ({ cookie }) => {
     const token = cookie[SESSION_COOKIE]?.value;
     if (typeof token === "string") store.deleteSession(token);
-    cookie[SESSION_COOKIE]!.remove();
+    cookie[SESSION_COOKIE]?.remove();
     return { ok: true };
   })
   .use(staticPlugin({ prefix: "/assets", assets: "./dist/assets" }));
