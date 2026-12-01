@@ -1,7 +1,7 @@
 import { rm } from "node:fs/promises";
 import NodeCache from "@cacheable/node-cache";
 import type { Boom } from "@hapi/boom";
-import makeWASocket, { type CacheStore, DisconnectReason, fetchLatestBaileysVersion, makeCacheableSignalKeyStore, useMultiFileAuthState, type WAConnectionState, type WAMessage } from "baileys";
+import makeWASocket, { type CacheStore, DisconnectReason, fetchLatestWaWebVersion, makeCacheableSignalKeyStore, useMultiFileAuthState, type WAConnectionState, type WAMessage } from "baileys";
 import { GroupBotService } from "../services/group-bot.service";
 import { logger } from "./logger";
 
@@ -40,7 +40,8 @@ const start = async () => {
     pairingPhoneNumber: undefined,
     pairingRequestedAt: undefined,
   };
-  const { version, isLatest } = await fetchLatestBaileysVersion();
+  // ponytail: Baileys' bundled/GitHub version goes stale and WA rejects it (405); fetch live from web.whatsapp.com
+  const { version, isLatest } = await fetchLatestWaWebVersion();
   logger.info(`using WA v${version.join(".")}, isLatest: ${isLatest}`);
 
   const sock = makeWASocket({
