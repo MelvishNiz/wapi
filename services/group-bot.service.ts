@@ -1,8 +1,6 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { store as db } from "../lib/db";
 import { jidNormalizedUser, normalizeMessageContent, type GroupMetadata, type WAMessage } from "baileys";
 
-const storePath = process.env.GROUP_BOT_STORE_PATH || "./db/group-bot-commands.json";
 const DEFAULT_PREFIX = "/";
 const MAX_COMMANDS = 200;
 
@@ -99,15 +97,6 @@ function normalizeAdminJid(value: string) {
   return phone ? `${phone}@s.whatsapp.net` : "";
 }
 
-function getDefaultSettings(): GroupBotSettings {
-  const adminWhitelist = (process.env.ADMIN_WHITELIST || process.env.WHITELIST_ADMINS || process.env.WHATSAPP_ADMIN_WHITELIST || "")
-    .split(",")
-    .map((admin) => normalizeAdminJid(admin))
-    .filter(Boolean);
-
-  return { adminWhitelist };
-}
-
 function normalizeTrigger(trigger: string) {
   const value = trigger.trim().replace(/\s+/g, " ").toLowerCase();
   if (!value) throw new Error("Trigger is required");
@@ -175,7 +164,7 @@ function formatDate(timestamp?: number) {
   return new Intl.DateTimeFormat("id-ID", {
     dateStyle: "medium",
     timeStyle: "short",
-    timeZone: process.env.TZ || "Asia/Jakarta",
+    timeZone: "Asia/Jakarta",
   }).format(new Date(timestamp * 1000));
 }
 
@@ -183,36 +172,18 @@ function createId() {
   return `cmd_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
-async function ensureStoreDir() {
-  await mkdir(dirname(storePath), { recursive: true });
-}
-
 async function readStore(): Promise<GroupBotStore> {
-  try {
-    const raw = await readFile(storePath, "utf8");
-    const parsed = JSON.parse(raw) as GroupBotStore;
-    const defaultSettings = getDefaultSettings();
-
-    return {
-      commands: Array.isArray(parsed.commands) ? parsed.commands : [],
-      settings: {
-        ...defaultSettings,
-        ...(parsed.settings || {}),
-        adminWhitelist: Array.isArray(parsed.settings?.adminWhitelist) ? parsed.settings.adminWhitelist.map((admin) => normalizeAdminJid(admin)).filter(Boolean) : defaultSettings.adminWhitelist,
-      },
-    };
-  } catch (err: any) {
-    if (err?.code !== "ENOENT") throw err;
-    return {
-      commands: fallbackCommands.map((command) => ({ ...command })),
-      settings: getDefaultSettings(),
-    };
-  }
+  const commands = db.kvGet<GroupBotCommand[]>("commands");
+  const settings = db.kvGet<GroupBotSettings>("settings");
+  return {
+    commands: Array.isArray(commands) ? commands : fallbackCommands.map((command) => ({ ...command })),
+    settings: { adminWhitelist: (settings?.adminWhitelist || []).map((admin) => normalizeAdminJid(admin)).filter(Boolean) },
+  };
 }
 
-async function writeStore(store: GroupBotStore) {
-  await ensureStoreDir();
-  await writeFile(storePath, `${JSON.stringify(store, null, 2)}\n`);
+async function writeStore(data: GroupBotStore) {
+  db.kvSet("commands", data.commands);
+  db.kvSet("settings", data.settings);
 }
 
 function validateInput(input: GroupBotCommandInput) {
@@ -445,7 +416,7 @@ export const GroupBotService = {
   async updateSettings(input: GroupBotSettings) {
     const store = await readStore();
     const settings: GroupBotSettings = {
-      adminWhitelist: (input.adminWhitelist || []).map((admin) => normalizeAdminJid(admin)).filter(Boolean),
+      adminWhitelist: [...new Set((input.adminWhitelist || []).map((admin) => normalizeAdminJid(admin)).filter(Boolean))],
     };
 
     await writeStore({ ...store, settings });

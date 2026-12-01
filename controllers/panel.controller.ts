@@ -1,10 +1,14 @@
-import staticPlugin from "@elysiajs/static";
 // import { file } from "bun";
+
+import baileysPkg from "baileys/package.json";
 import Elysia, { file, sse, status, t } from "elysia";
 import { data, requestWhatsAppPairingCode, sock } from "../lib/baileys";
-import { BasicAuthPlugin } from "../plugins/basic-auth";
+import { store } from "../lib/db";
+import pkg from "../package.json";
+import { SessionAuthPlugin } from "../plugins/session-auth";
 import { GroupBotService } from "../services/group-bot.service";
 import { Helper } from "../utils/helper";
+import { credentials, password } from "./auth.controller";
 
 const getState = () => {
   const user = sock.user || null;
@@ -34,10 +38,30 @@ const getPanelStatus = () => {
 };
 
 export const PanelController = new Elysia()
-  // Basic Auth
-  .use(BasicAuthPlugin())
-  // Panel API, protected by Basic Auth. ACCESS_TOKEN stays server-side.
+  // Session cookie auth (see AuthController for login/setup)
+  .use(SessionAuthPlugin())
   .get("/panel/api/status", () => getPanelStatus())
+  .get("/panel/api/dashboard", async () => {
+    const commands = await GroupBotService.listCommands();
+    const keys = store.listKeys();
+    const now = Date.now();
+    return {
+      uptime: Math.floor(process.uptime()),
+      memory: process.memoryUsage().rss,
+      versions: { wapi: pkg.version, baileys: baileysPkg.version, bun: Bun.version },
+      commands: { total: commands.length, enabled: commands.filter((c) => c.enabled).length, webhook: commands.filter((c) => c.type === "webhook").length },
+      keys: {
+        total: keys.length,
+        expired: keys.filter((k) => k.expires_at && k.expires_at < now).length,
+        recent: keys
+          .filter((k) => k.last_used_at)
+          .sort((a, b) => b.last_used_at! - a.last_used_at!)
+          .slice(0, 5)
+          .map((k) => ({ name: k.name, last_used_at: k.last_used_at })),
+      },
+      admins: store.listUsers().length,
+    };
+  })
   .get("/panel/sse", async function* () {
     while (true) {
       yield sse({ event: "message", data: getPanelStatus() });
@@ -176,9 +200,81 @@ export const PanelController = new Elysia()
       params: t.Object({ id: t.String() }),
     },
   )
-  // Panel
-  .get("/panel", file("./dist/index.html"))
-  .get("/bot-commands", file("./dist/index.html"))
-  .get("/runtime-config.js", file("./dist/runtime-config.js"))
-  // Static Files
-  .use(staticPlugin({ prefix: "/assets", assets: "./dist/assets" }));
+  // API keys for the public /api routes. Verified by hash; plaintext also stored so admins can view it.
+  .get("/panel/api/api-keys", () => ({ keys: store.listKeys() }))
+  .get(
+    "/panel/api/api-keys/:id/key",
+    ({ params }) => {
+      const key = store.getKey(params.id);
+      if (key === undefined) throw status(404, "API key not found");
+      return { key };
+    },
+    { params: t.Object({ id: t.String() }) },
+  )
+  .post(
+    "/panel/api/api-keys",
+    ({ body }) => {
+      const created = store.createKey(body.name.trim(), body.expiresAt ?? null, body.key || undefined);
+      if (!created) throw status(409, "That key is already in use");
+      return created;
+    },
+    {
+      body: t.Object({
+        name: t.String({ minLength: 1, maxLength: 64 }),
+        expiresAt: t.Optional(t.Nullable(t.Number())),
+        // Custom key: 16+ chars so it can't be guessed easily; printable, no spaces (sent in a header)
+        key: t.Optional(t.Union([t.Literal(""), t.String({ minLength: 16, maxLength: 128, pattern: "^[\\x21-\\x7E]+$" })])),
+      }),
+    },
+  )
+  .post(
+    "/panel/api/api-keys/:id/regenerate",
+    ({ params }) => {
+      const key = store.regenerateKey(params.id);
+      if (!key) throw status(404, "API key not found");
+      return { id: params.id, key };
+    },
+    { params: t.Object({ id: t.String() }) },
+  )
+  .delete(
+    "/panel/api/api-keys/:id",
+    ({ params }) => {
+      if (!store.deleteKey(params.id)) throw status(404, "API key not found");
+      return { message: "API key deleted" };
+    },
+    { params: t.Object({ id: t.String() }) },
+  )
+  // Panel admins. All admins are equal; the last one can't be deleted.
+  .get("/panel/api/users", ({ user }) => ({ users: store.listUsers(), me: user.id }))
+  .post(
+    "/panel/api/users",
+    async ({ body }) => {
+      const id = await store.createUser(body.username.trim(), body.password);
+      if (!id) throw status(409, "Username already taken");
+      return { id, message: "User created" };
+    },
+    { body: credentials },
+  )
+  .put(
+    "/panel/api/users/:username/password",
+    async ({ params, body }) => {
+      if (!(await store.setPassword(params.username, body.password))) throw status(404, "User not found");
+      return { message: "Password updated" };
+    },
+    { params: t.Object({ username: t.String() }), body: t.Object({ password }) },
+  )
+  .delete(
+    "/panel/api/users/:id",
+    ({ params, user }) => {
+      if (params.id === user.id) throw status(400, "You can't delete yourself");
+      if (!store.deleteUser(params.id)) throw status(404, "User not found");
+      return { message: "User deleted" };
+    },
+    { params: t.Object({ id: t.Number() }) },
+  )
+  // Panel pages
+  .get("/", file("./dist/index.html"))
+  .get("/session", file("./dist/index.html"))
+  .get("/chat-bot", file("./dist/index.html"))
+  .get("/api-keys", file("./dist/index.html"))
+  .get("/admins", file("./dist/index.html"));

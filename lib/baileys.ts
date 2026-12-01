@@ -41,7 +41,8 @@ const start = async () => {
     pairingRequestedAt: undefined,
   };
   // ponytail: Baileys' bundled/GitHub version goes stale and WA rejects it (405); fetch live from web.whatsapp.com
-  const { version, isLatest } = await fetchLatestWaWebVersion();
+  // timeout: without it boot hangs forever when web.whatsapp.com is unreachable; falls back to bundled version
+  const { version, isLatest } = await fetchLatestWaWebVersion({ signal: AbortSignal.timeout(10_000) });
   logger.info(`using WA v${version.join(".")}, isLatest: ${isLatest}`);
 
   const sock = makeWASocket({

@@ -36,3 +36,5 @@ server
 token.json
 credentials.json
 wapi.sqlite
+.claude
+.impeccable

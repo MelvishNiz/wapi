@@ -1,12 +1,13 @@
 import openapi from "@elysiajs/openapi";
 import Elysia from "elysia";
 import pkg from "../package.json";
-import { BasicAuthPlugin } from "./basic-auth";
+import { SessionAuthPlugin } from "./session-auth";
 
 const excludedPaths = [
   "/",
   "/*",
-  "/panel",
+  "/session",
+  "/panel/api/dashboard",
   "/panel/api/status",
   "/panel/sse",
   "/panel/api/pairing-code",
@@ -16,15 +17,29 @@ const excludedPaths = [
   "/panel/api/group-bot/commands",
   "/panel/api/group-bot/commands/:id",
   "/panel/api/group-bot/settings",
-  "/bot-commands",
-  "/runtime-config.js",
+  "/chat-bot",
+  "/api-keys",
+  "/admins",
+  "/panel/api/api-keys",
+  "/panel/api/api-keys/:id",
+  "/panel/api/api-keys/:id/key",
+  "/panel/api/api-keys/:id/regenerate",
+  "/panel/api/users",
+  "/panel/api/users/:id",
+  "/panel/api/users/:username/password",
+  "/setup",
+  "/login",
+  "/auth/me",
+  "/auth/setup",
+  "/auth/login",
+  "/auth/logout",
   "/assets/*",
 ];
 
 export const OpenApiPlugin = () =>
   new Elysia()
-    // Basic Auth
-    .use(BasicAuthPlugin())
+    // Docs need a panel session
+    .use(SessionAuthPlugin())
     // Openapi
     .use(
       openapi({

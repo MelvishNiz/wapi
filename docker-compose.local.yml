@@ -1,7 +1,0 @@
-services:
-  wapi:
-    build:
-      context: .
-      args:
-        VITE_API_URL: ${VITE_API_URL:-http://localhost:3000}
-    image: wapi:local

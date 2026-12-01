@@ -1,20 +1,19 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>WhatsApp Gateway | Panel</title>
-  <link rel="icon" type="image/x-icon" href="/src/assets/favicon.ico">
-  <link rel="stylesheet" href="/src/assets/css/main.css">
+  <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
+  <title>WAPI</title>
+  <link rel="icon" type="image/svg+xml" href="/src/assets/logo.svg">
+  <script>
+    // Set theme before paint: saved choice, else OS preference.
+    try { document.documentElement.dataset.theme = localStorage.getItem("theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"); } catch { document.documentElement.dataset.theme = "dark"; }
+  </script>
 </head>
-<body class="h-svh text-white overflow-hidden relative">
-  <!-- Toast Container -->
-  <div id="toast-container" class="fixed top-4 right-4 z-50 space-y-2"></div>
-  <div class="absolute inset-0">
-    <div id="app" class="size-full overflow-auto">
-    </div>
-  </div>
-  <script src="/runtime-config.js"></script>
+<body>
+  <div id="app"></div>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

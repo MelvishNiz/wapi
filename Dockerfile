@@ -15,8 +15,7 @@ COPY services ./services
 COPY utils ./utils
 COPY panel ./panel
 
-ARG VITE_API_URL=http://localhost:3000
-RUN VITE_API_URL="$VITE_API_URL" bun run build:all
+RUN bun run build:all
 
 FROM debian:bookworm-slim AS runtime
 
@@ -32,11 +31,6 @@ RUN apt-get update \
 
 COPY --from=builder /app/server ./server
 COPY --from=builder /app/dist ./dist
-COPY scripts/docker-entrypoint.sh ./docker-entrypoint.sh
-
-RUN chmod +x ./docker-entrypoint.sh
-
 EXPOSE 3000
 
-ENTRYPOINT ["./docker-entrypoint.sh"]
 CMD ["./server"]

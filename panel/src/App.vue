@@ -1,319 +1,335 @@
 <template>
-  <BotCommandsPage v-if="isBotCommandsPage" :add-log="addLog" :show-toast="showToast" />
+  <AuthPage v-if="isAuthRoute" :setup="route === '/setup'" />
+  <div v-else class="min-h-svh lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
+    <!-- Mobile: logo + scrollable nav row (scrolls away, header stays). Desktop: fixed-height expanded sidebar. -->
+    <aside class="flex items-center gap-2 border-b border-line bg-sidebar px-3 py-2 lg:sticky lg:top-0 lg:h-svh lg:flex-col lg:items-stretch lg:border-r lg:border-b-0 lg:p-3">
+      <a href="/" class="flex shrink-0 items-center gap-2.5 lg:mb-4 lg:px-1.5 lg:py-1" aria-label="WAPI home" @click.prevent="go('/')">
+        <img :src="logo" alt="" class="size-8">
+        <span class="text-base font-semibold tracking-tight max-sm:sr-only">WAPI</span>
+      </a>
 
-  <div v-else class="h-screen container mx-auto px-4 py-6 flex flex-col">
-    <!-- Header Bar -->
-    <div class="flex items-center justify-between mb-6">
-      <div class="flex items-center space-x-3">
-        <div class="w-10 h-10 bg-gradient-to-r from-green-400 to-green-500 rounded-xl flex items-center justify-center shadow-lg">
-          <i class="icon-[fa6-brands--whatsapp] text-white text-xl"></i>
+      <nav class="flex min-w-0 gap-1 overflow-x-auto lg:flex-col lg:gap-4" aria-label="Main">
+        <div v-for="group in nav" :key="group.label" class="flex gap-1 lg:flex-col" role="group" :aria-label="group.label">
+          <p class="px-3 pb-1 text-xs font-medium tracking-wide text-faint uppercase max-lg:hidden">{{ group.label }}</p>
+          <a
+            v-for="item in group.items"
+            :key="item.path"
+            :href="item.path"
+            class="nav-item max-lg:w-auto"
+            :aria-current="route === item.path ? 'page' : undefined"
+            @click.prevent="go(item.path)"
+          >
+            <i :class="item.icon" class="shrink-0 text-xl" aria-hidden="true"></i>{{ item.label }}
+          </a>
         </div>
-        <div>
-          <h1 class="text-2xl font-bold text-white">Gateway Panel</h1>
-          <p class="text-sm text-gray-300">WhatsApp API Management</p>
-        </div>
-      </div>
+      </nav>
 
-      <div class="flex items-center space-x-4">
-        <a href="/bot-commands" class="btn-secondary px-4 py-2 rounded-xl text-sm font-medium">
-          <i class="icon-[material-symbols--smart-toy-rounded] mr-2"></i>Bot
+      <div class="mt-auto space-y-1 max-lg:hidden">
+        <a href="/openapi" target="_blank" rel="noopener" class="nav-item">
+          <i class="icon-[material-symbols--menu-book-outline-rounded] shrink-0 text-xl" aria-hidden="true"></i>API docs
+          <i class="icon-[material-symbols--open-in-new-rounded] ml-auto text-faint" aria-label="opens in new tab"></i>
         </a>
-        <div class="flex items-center space-x-2 px-3 py-2 rounded-full glass-card">
-          <div id="status-dot" class="w-3 h-3 rounded-full" :class="connected ? 'bg-green-400 glow' : 'bg-red-400 status-pulse'"></div>
-          <span id="status-label" class="text-sm font-medium">{{ connected ? "Connected" : "Reconnecting..." }}</span>
-        </div>
       </div>
+    </aside>
+
+    <div class="min-w-0">
+      <header class="sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-sidebar px-4 py-3 sm:px-6 lg:px-8">
+        <div class="min-w-0 flex-1">
+          <h1 class="truncate text-lg font-semibold tracking-tight">{{ page.title }}</h1>
+          <p class="truncate text-sm text-muted max-sm:hidden">{{ page.subtitle }}</p>
+        </div>
+
+        <a href="/session" class="badge" :data-tone="status.tone" role="status" :title="status.title" @click.prevent="go('/session')"><span class="dot"></span>{{ status.label }}</a>
+
+        <button class="btn btn-icon" type="button" :aria-label="theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'" :title="theme === 'dark' ? 'Light mode' : 'Dark mode'" @click="toggleTheme">
+          <i :class="theme === 'dark' ? 'icon-[material-symbols--light-mode-outline-rounded]' : 'icon-[material-symbols--dark-mode-outline-rounded]'" class="text-xl" aria-hidden="true"></i>
+        </button>
+
+        <Menu as="div" class="relative">
+          <MenuButton class="flex items-center gap-2 rounded-lg p-1 pr-2 hover:bg-sunken" aria-label="Account menu">
+            <span class="grid size-8 place-items-center rounded-full bg-accent-soft text-sm font-semibold uppercase text-accent">{{ username[0] || "?" }}</span>
+            <span class="max-w-32 truncate text-sm font-medium max-sm:hidden">{{ username }}</span>
+            <i class="icon-[material-symbols--expand-more-rounded] text-lg text-faint" aria-hidden="true"></i>
+          </MenuButton>
+          <MenuItems class="dialog absolute right-0 mt-2 w-56 p-1 focus:outline-none">
+            <p class="truncate px-3 py-2 text-xs text-muted">Signed in as <span class="font-medium text-ink">{{ username }}</span></p>
+            <MenuItem v-slot="{ active }">
+              <button type="button" class="nav-item" :data-headlessui-state="active ? 'active' : undefined" @click="openPassword">
+                <i class="icon-[material-symbols--lock-reset-rounded] text-xl" aria-hidden="true"></i>Change password
+              </button>
+            </MenuItem>
+            <MenuItem>
+              <button type="button" class="nav-item" @click="logout">
+                <i class="icon-[material-symbols--logout-rounded] text-xl" aria-hidden="true"></i>Sign out
+              </button>
+            </MenuItem>
+          </MenuItems>
+        </Menu>
+      </header>
+
+      <main>
+        <DashboardPage v-if="route === '/'" :data="data" :status="status" :go="go" />
+        <SessionPage
+          v-else-if="route === '/session'"
+          :data="data"
+          :status="status"
+          :account="account"
+          :is-session-ready="isSessionReady"
+          :logs="logs"
+          :add-log="addLog"
+          :show-toast="showToast"
+          :clear-log="clearLog"
+        />
+        <ApiKeysPage v-else-if="route === '/api-keys'" :add-log="addLog" :show-toast="showToast" />
+        <UsersPage v-else-if="route === '/admins'" :add-log="addLog" :show-toast="showToast" />
+        <BotCommandsPage v-else :add-log="addLog" :show-toast="showToast" />
+      </main>
     </div>
 
-    <!-- Body -->
-    <div class="h-full grid grid-cols-12 gap-6 overflow-auto">
-      <!-- Left Side - QR and Controls -->
-      <div class="col-span-12 lg:col-span-7 space-y-5 overflow-auto">
-        <!-- Metrics Grid -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-          <div class="metric-card rounded-xl p-4 min-h-20" :title="data.user.id">
-            <div class="flex items-center gap-3 min-w-0">
-              <div class="size-10 bg-blue-500/20 rounded-lg flex items-center justify-center shrink-0">
-                <i class="icon-[material-symbols--person] text-blue-400"></i>
-              </div>
-              <div class="min-w-0">
-                <p class="text-xs text-gray-400 uppercase">User ID</p>
-                <p class="text-sm font-semibold truncate">{{ data.user.id || "-" }}</p>
-              </div>
-            </div>
-          </div>
-
-          <div class="metric-card rounded-xl p-4 min-h-20" :title="data.user.name">
-            <div class="flex items-center gap-3 min-w-0">
-              <div class="size-10 bg-purple-500/20 rounded-lg flex items-center justify-center shrink-0">
-                <i class="icon-[material-symbols--tag] text-purple-400"></i>
-              </div>
-              <div class="min-w-0">
-                <p class="text-xs text-gray-400 uppercase">Name</p>
-                <p class="text-sm font-semibold truncate">{{ data.user.name || "-" }}</p>
-              </div>
-            </div>
-          </div>
-
-          <div class="metric-card rounded-xl p-4 min-h-20">
-            <div class="flex items-center gap-3 min-w-0">
-              <div class="size-10 bg-green-500/20 rounded-lg flex items-center justify-center shrink-0">
-                <i class="icon-[material-symbols--signal-wifi-statusbar-not-connected] text-green-400"></i>
-              </div>
-              <div class="min-w-0">
-                <p class="text-xs text-gray-400 uppercase">State</p>
-                <p class="text-sm font-semibold uppercase truncate">{{ data.state }} </p>
-              </div>
-            </div>
-          </div>
-
-          <div class="metric-card rounded-xl p-4 min-h-20">
-            <div class="flex items-center gap-3 min-w-0">
-              <div class="size-10 bg-orange-500/20 rounded-lg flex items-center justify-center shrink-0">
-                <i class="icon-[material-symbols--android-wifi-3-bar-rounded] text-orange-400"></i>
-              </div>
-              <div class="min-w-0">
-                <p class="text-xs text-gray-400 uppercase">Connection</p>
-                <p class="text-sm font-semibold uppercase truncate">{{ data.connection || "-" }}</p>
-              </div>
-            </div>
-          </div>
+    <Modal :open="passwordOpen" title="Change password" description="You'll be signed out everywhere and need to sign in again." @close="passwordOpen = false">
+      <form class="mt-5 space-y-4" @submit.prevent="changePassword">
+        <label class="block">
+          <span class="label">New password</span>
+          <input v-model="newPassword" type="password" class="field mt-1" minlength="8" maxlength="256" required autocomplete="new-password">
+          <span class="hint">At least 8 characters.</span>
+        </label>
+        <div class="flex justify-end gap-2 pt-1">
+          <button class="btn" type="button" @click="passwordOpen = false">Cancel</button>
+          <button class="btn btn-primary" type="submit" :disabled="savingPassword">Change password</button>
         </div>
+      </form>
+    </Modal>
 
-        <!-- API Docs -->
-        <div class="glass-card rounded-xl p-4">
-          <div class="flex items-center justify-between gap-3 mb-3">
-            <span class="text-sm font-medium text-gray-300">API Documentation</span>
-            <a :href="`${API_URL}/openapi`" target="_blank" class="text-xs text-blue-400 hover:text-blue-300 whitespace-nowrap">
-              API Docs <i class="icon-[material-symbols--open-in-new] ml-1"></i>
-            </a>
-          </div>
-          <div class="rounded-lg bg-black/30 p-3 text-sm text-gray-300">
-            Public API tetap menggunakan server access token. Panel memakai Basic Auth tanpa membuka token ke browser.
-          </div>
-        </div>
-
-        <!-- Connection Section -->
-        <div class="glass-card rounded-2xl p-5">
-          <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-5">
-            <div class="flex items-center space-x-3">
-              <div class="w-8 h-8 bg-green-500 rounded-lg flex items-center justify-center">
-                <i class="icon-[material-symbols--link] text-white"></i>
-              </div>
-              <div>
-                <h2 class="text-lg font-semibold">Connection</h2>
-                <p class="text-sm text-gray-400">{{ isSessionReady ? "WhatsApp session is active" : "Choose how to connect WhatsApp" }}</p>
-              </div>
-            </div>
-
-            <div v-if="!isSessionReady" class="grid grid-cols-2 gap-1 rounded-xl bg-black/25 p-1">
-              <button
-                class="rounded-lg px-4 py-2 text-sm font-medium transition"
-                :class="activeConnectionTab === 'qr' ? 'bg-white/15 text-white shadow' : 'text-gray-400 hover:text-white'"
-                type="button"
-                @click="activeConnectionTab = 'qr'"
-              >
-                <i class="icon-[material-symbols--qr-code] mr-2"></i>QR
-              </button>
-              <button
-                class="rounded-lg px-4 py-2 text-sm font-medium transition"
-                :class="activeConnectionTab === 'pairing' ? 'bg-white/15 text-white shadow' : 'text-gray-400 hover:text-white'"
-                type="button"
-                @click="activeConnectionTab = 'pairing'"
-              >
-                <i class="icon-[material-symbols--password] mr-2"></i>Pair Code
-              </button>
-            </div>
-          </div>
-
-          <div v-if="isSessionReady" class="rounded-2xl border border-green-400/20 bg-green-500/10 p-6">
-            <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div class="flex items-center gap-4">
-                <div class="size-14 rounded-2xl bg-green-500/20 text-green-300 flex items-center justify-center">
-                  <i class="icon-[material-symbols--check-circle-rounded] text-3xl"></i>
-                </div>
-                <div>
-                  <p class="text-xl font-semibold text-white">Session Connected</p>
-                  <p class="text-sm text-gray-300">{{ data.user.name || data.user.id || "WhatsApp account is ready" }}</p>
-                </div>
-              </div>
-              <div class="rounded-full bg-green-500/20 px-3 py-1 text-sm font-medium text-green-300">
-                {{ data.state }}
-              </div>
-            </div>
-          </div>
-
-          <div v-else>
-            <div v-show="activeConnectionTab === 'qr'">
-              <QRCode :data="data.qrcode" />
-            </div>
-
-            <div v-show="activeConnectionTab === 'pairing'" class="space-y-4">
-              <div class="rounded-xl bg-black/20 p-4">
-                <div class="mb-4 flex items-center justify-between gap-3">
-                  <div>
-                    <p class="text-sm font-medium text-white">Pairing Code</p>
-                    <p class="text-xs text-gray-400">Enter WhatsApp phone number with country code.</p>
-                  </div>
-                  <div class="px-3 py-1 bg-emerald-500/20 text-emerald-300 rounded-full text-sm">
-                    Phone Number
-                  </div>
-                </div>
-
-                <form class="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3" @submit.prevent="requestPairingCode">
-                  <input
-                    v-model.trim="pairingPhoneNumber"
-                    class="w-full bg-black/30 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder:text-gray-500 outline-none focus:border-emerald-400"
-                    inputmode="tel"
-                    autocomplete="tel"
-                    placeholder="6281234567890"
-                    :disabled="isLoadingPairing || isSessionReady"
-                  >
-                  <button class="btn-primary text-white px-4 py-3 rounded-xl font-medium flex items-center justify-center gap-2 disabled:opacity-50" :disabled="isLoadingPairing || isSessionReady || !pairingPhoneNumber">
-                    <i class="icon-[material-symbols--password]"></i>
-                    Get Code
-                  </button>
-                </form>
-              </div>
-
-              <div v-if="data.pairing.code" class="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3">
-                <div class="bg-black/30 rounded-xl px-4 py-3">
-                  <p class="text-xs text-gray-400 uppercase">Code for {{ data.pairing.phone_number }}</p>
-                  <p class="font-mono text-2xl font-bold tracking-widest text-emerald-300">{{ formatPairingCode(data.pairing.code) }}</p>
-                </div>
-                <button class="btn-secondary px-4 py-3 rounded-xl text-sm font-medium whitespace-nowrap" @click="copyPairingCode">
-                  <i class="icon-[material-symbols--content-copy] mr-2"></i>Copy Code
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-      </div>
-
-      <!-- Right Side - Terminal -->
-      <div class="col-span-12 lg:col-span-5 flex flex-col gap-3 overflow-auto min-h-52">
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <button id="button-restart" class="w-full whitespace-nowrap btn-primary text-white px-4 py-3 rounded-xl font-medium flex items-center justify-center gap-2 disabled:opacity-50" :class="!isSessionReady ? 'col-span-full' : ''" :disabled="isLoadingAction" @click="restartSession">
-            <i class="icon-[material-symbols--sync]"></i>
-            Restart Session
-          </button>
-          <template v-if="isSessionReady">
-            <button id="button-logout" class="w-full whitespace-nowrap btn-secondary text-white px-4 py-3 rounded-xl font-medium flex items-center justify-center gap-2 disabled:opacity-50" :disabled="isLoadingAction" @click="logout">
-              <i class="icon-[material-symbols--logout]"></i>
-              Logout
-            </button>
-            <button id="button-test-send-message" class="w-full whitespace-nowrap btn-secondary text-white px-4 py-3 rounded-xl font-medium flex items-center justify-center gap-2 disabled:opacity-50" :disabled="isLoadingAction" @click="testSendMessage">
-              <i class="icon-[material-symbols--send]"></i>
-              Test Message
-            </button>
-          </template>
-        </div>
-        <div class="terminal rounded-2xl h-full flex flex-col">
-          <div class="flex items-center justify-between p-4 border-b border-slate-700">
-            <div class="flex items-center space-x-3">
-              <div class="flex space-x-2">
-                <div class="w-3 h-3 bg-red-500 rounded-full"></div>
-                <div class="w-3 h-3 bg-yellow-500 rounded-full"></div>
-                <div class="w-3 h-3 bg-green-500 rounded-full"></div>
-              </div>
-              <span class="text-sm font-medium text-gray-300">System Monitor</span>
-            </div>
-            <button class="text-gray-500 hover:text-red-400 transition text-sm" @click="clearLog">
-              <i class="icon-[material-symbols--delete] mr-1"></i>Clear
-            </button>
-          </div>
-          <div id="response-log" class="grow overflow-auto">
-            <div class="text-green-400 text-xs space-y-1 overflow-y-auto">
-              <div v-for="log in logs" class="log-entry" :class="log.class">
-                <span class="text-gray-500">[{{ log.timestamp }}]</span> {{ log.message }}
-              </div>
-            </div>
-          </div>
-        </div>
+    <div id="toast-container" class="fixed top-4 right-4 space-y-2" aria-live="polite">
+      <div v-for="toast in toasts" :key="toast.id" class="toast" role="status">
+        <i :class="toastIcons[toast.type]" class="shrink-0 text-lg"></i>
+        <span>{{ toast.message }}</span>
       </div>
     </div>
+    <ConfirmDialog />
   </div>
 </template>
 
 <script setup lang="ts">
+import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/vue";
 import axios from "axios";
 import { EventSourcePolyfill, NativeEventSource } from "event-source-polyfill";
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
+import logo from "./assets/logo.svg";
+import ApiKeysPage from "./components/ApiKeysPage.vue";
+import AuthPage from "./components/AuthPage.vue";
 import BotCommandsPage from "./components/bot/BotCommandsPage.vue";
-import QRCode from "./components/QRCode.vue";
-import { API_URL, PANEL_API_URL } from "./utils/helper";
+import ConfirmDialog from "./components/ConfirmDialog.vue";
+import DashboardPage from "./components/DashboardPage.vue";
+import Modal from "./components/Modal.vue";
+import SessionPage from "./components/SessionPage.vue";
+import UsersPage from "./components/UsersPage.vue";
+import { confirmDialog } from "./confirm";
+import type { LogEntry, LogLevel, SessionData, SessionStatus, ToastType } from "./types";
 
-const EventSource = NativeEventSource || EventSourcePolyfill;
-const isBotCommandsPage = computed(() => window.location.pathname === "/bot-commands");
-const connected = ref(false);
-const isLoadingAction = ref(false);
-const isLoadingPairing = ref(false);
-const pairingPhoneNumber = ref("");
-const activeConnectionTab = ref<"qr" | "pairing">("qr");
-const data = reactive({
+const nav = [
+  {
+    label: "WhatsApp",
+    items: [
+      { path: "/", label: "Dashboard", icon: "icon-[material-symbols--dashboard-outline-rounded]" },
+      { path: "/session", label: "Session", icon: "icon-[material-symbols--devices-rounded]" },
+      { path: "/chat-bot", label: "Chat Bot", icon: "icon-[material-symbols--smart-toy-outline-rounded]" },
+    ],
+  },
+  {
+    label: "Settings",
+    items: [
+      { path: "/api-keys", label: "API keys", icon: "icon-[material-symbols--key-outline-rounded]" },
+      { path: "/admins", label: "Admins", icon: "icon-[material-symbols--group-outline-rounded]" },
+    ],
+  },
+];
+const meta: Record<string, { title: string; subtitle: string }> = {
+  "/": { title: "Dashboard", subtitle: "Overview of the WhatsApp session and panel." },
+  "/session": { title: "Session", subtitle: "Link and monitor the WhatsApp account." },
+  "/chat-bot": { title: "Chat Bot", subtitle: "Commands apply to every WhatsApp group this account is in." },
+  "/api-keys": { title: "API keys", subtitle: "Send a key in the access_token header to call the REST API." },
+  "/admins": { title: "Admins", subtitle: "Everyone here has full access to the panel." },
+  "/setup": { title: "Setup", subtitle: "" },
+  "/login": { title: "Sign in", subtitle: "" },
+};
+const currentPath = () => (window.location.pathname in meta ? window.location.pathname : "/");
+const route = ref(currentPath());
+const page = computed(() => meta[route.value]);
+const isAuthRoute = computed(() => route.value === "/setup" || route.value === "/login");
+
+// Session expired or signed out elsewhere: back to login
+axios.interceptors.response.use(undefined, (error) => {
+  if (error.response?.status === 401 && !isAuthRoute.value) location.href = "/login";
+  return Promise.reject(error);
+});
+const logout = async () => {
+  if (!(await confirmDialog({ title: "Sign out?", message: "You'll need to sign in again to use the panel.", confirmLabel: "Sign out" }))) return;
+  try {
+    await axios.post("/auth/logout");
+  } finally {
+    location.href = "/login";
+  }
+};
+const go = (path: string) => {
+  if (route.value === path) return;
+  history.pushState(null, "", path);
+  route.value = path;
+};
+const onPopState = () => {
+  route.value = currentPath();
+};
+watch(
+  route,
+  (path) => {
+    document.title = `${meta[path].title} · WAPI`;
+  },
+  { immediate: true },
+);
+
+// Theme: initial value set pre-paint in index.html
+const theme = ref(document.documentElement.dataset.theme === "light" ? "light" : "dark");
+const toggleTheme = () => {
+  theme.value = theme.value === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = theme.value;
+  try {
+    localStorage.setItem("theme", theme.value);
+  } catch {}
+};
+
+// Current admin + own password change (server revokes all own sessions)
+const username = ref("");
+const passwordOpen = ref(false);
+const newPassword = ref("");
+const savingPassword = ref(false);
+const openPassword = () => {
+  newPassword.value = "";
+  passwordOpen.value = true;
+};
+const changePassword = async () => {
+  savingPassword.value = true;
+  try {
+    await axios.put(`/panel/api/users/${encodeURIComponent(username.value)}/password`, { password: newPassword.value });
+    location.href = "/login";
+  } catch (error: any) {
+    showToast(error.response?.data?.message || "Failed to change password", "error");
+  } finally {
+    savingPassword.value = false;
+  }
+};
+
+// Session stream
+const streamConnected = ref(false);
+const data = reactive<SessionData>({
   qrcode: "",
   user: { id: "", name: "", lid: "" },
   connection: null,
   state: "NOT_READY",
-  pairing: { code: "", phone_number: "", requested_at: null as number | null },
+  pairing: { code: "", phone_number: "", requested_at: null },
 });
-const logs = ref<{ timestamp: string; class: string; message: string }[]>([]);
 const isSessionReady = computed(() => {
   const connection = String(data.connection || "").toLowerCase();
   return data.state === "READY" || connection === "open" || connection === "connected";
 });
+const account = computed(() => ({
+  name: data.user?.name || "",
+  number: data.user?.id?.split(":")[0]?.split("@")[0] || "",
+}));
+const status = computed<SessionStatus>(() => {
+  if (!streamConnected.value)
+    return {
+      tone: "danger",
+      label: "Offline",
+      icon: "icon-[material-symbols--cloud-off-rounded]",
+      title: "Can't reach the server",
+      detail: "The panel lost its connection to the server. Retrying automatically.",
+    };
+  if (isSessionReady.value) {
+    const who = account.value.name ? `${account.value.name} (+${account.value.number})` : `+${account.value.number}`;
+    return { tone: "ok", label: "Connected", icon: "icon-[material-symbols--check-circle-rounded]", title: "WhatsApp is connected", detail: `Sending and receiving as ${who}.` };
+  }
+  if (data.state === "AUTH_REQUIRED")
+    return {
+      tone: "warn",
+      label: "Not linked",
+      icon: "icon-[material-symbols--qr-code-scanner-rounded]",
+      title: "Link a WhatsApp device",
+      detail: "Scan the QR code or use a pairing code below to connect.",
+    };
+  if (data.connection === "connecting")
+    return {
+      tone: "warn",
+      label: "Connecting",
+      icon: "icon-[material-symbols--sync-rounded]",
+      spin: true,
+      title: "Connecting to WhatsApp",
+      detail: "Opening the session. This usually takes a few seconds.",
+    };
+  return { tone: "danger", label: "Disconnected", icon: "icon-[material-symbols--link-off-rounded]", title: "WhatsApp is disconnected", detail: "The session is closed. Restart it to reconnect." };
+});
 
-const addLog = (message: string, type: "error" | "info" | "success" | "default" = "default") => {
-  const typeColors = {
-    error: "text-red-400 border-red-400",
-    info: "text-blue-400 border-blue-400",
-    success: "text-green-400 border-green-400",
-    default: "text-gray-300 border-gray-500",
-  };
-  logs.value.push({ timestamp: new Date().toLocaleTimeString(), class: typeColors[type] || typeColors.default, message });
-  nextTick(() => {
-    setTimeout(() => {
-      const responseLogEl = document.getElementById("response-log");
-      if (responseLogEl) responseLogEl.scrollTop = responseLogEl.scrollHeight;
-    }, 100);
-  });
+// Activity log: newest first, capped
+const logs = ref<LogEntry[]>([]);
+let logSeq = 0;
+const addLog = (message: string, level: LogLevel = "default") => {
+  logs.value.unshift({ id: ++logSeq, time: new Date(), level, message });
+  if (logs.value.length > 300) logs.value.length = 300;
 };
-function clearLog() {
+const clearLog = () => {
   logs.value = [];
-  addLog("System log cleared", "info");
-}
-
-const showToast = (message: string, type: "success" | "error" | "info" | "warning" = "info") => {
-  const toastContainer = document.getElementById("toast-container");
-  const icons = {
-    success: "icon-[material-symbols--check-circle-rounded] text-green-400",
-    error: "icon-[material-symbols--exclamation-rounded] text-red-400",
-    info: "icon-[material-symbols--info-rounded] text-blue-400",
-    warning: "icon-[material-symbols--warning-rounded] text-yellow-400",
-  };
-  const toast = document.createElement("div");
-  toast.className = "notification glass-card px-4 py-3 rounded-lg flex items-center space-x-3 min-w-80";
-  toast.innerHTML = `<i class="${icons[type]}"></i><span class="text-white text-sm font-medium">${message}</span>`;
-  toastContainer?.appendChild(toast);
-  setTimeout(() => toast.remove(), 4000);
 };
-const copyPairingCode = () => {
-  navigator.clipboard.writeText(data.pairing.code);
-  showToast("Pairing code copied to clipboard!", "success");
-};
-const formatPairingCode = (code: string) => code.replace(/(.{4})/g, "$1 ").trim();
 
-const es = new EventSource(`${PANEL_API_URL}/panel/sse`);
-const startStream = () => {
-  addLog("Connecting to panel stream", "info");
+// Toasts rendered by Vue (text only, never innerHTML)
+const toasts = ref<{ id: number; type: ToastType; message: string }[]>([]);
+const toastIcons: Record<ToastType, string> = {
+  success: "icon-[material-symbols--check-circle-rounded] text-ok-text",
+  error: "icon-[material-symbols--error-rounded] text-danger-text",
+  info: "icon-[material-symbols--info-rounded] text-muted",
+  warning: "icon-[material-symbols--warning-rounded] text-warn-text",
+};
+let toastSeq = 0;
+const showToast = (message: string, type: ToastType = "info") => {
+  const id = ++toastSeq;
+  toasts.value.push({ id, type, message: String(message) });
+  setTimeout(() => {
+    toasts.value = toasts.value.filter((toast) => toast.id !== id);
+  }, 4000);
+};
+
+watch(
+  () => [data.state, data.connection] as const,
+  ([state, connection], [prevState, prevConnection]) => {
+    if (state === prevState && connection === prevConnection) return;
+    const level: LogLevel = state === "READY" ? "success" : connection === "close" ? "error" : "info";
+    addLog(`Session ${state.toLowerCase().replace("_", " ")}, connection ${connection || "none"}`, level);
+  },
+);
+watch(
+  () => data.qrcode,
+  (qr, prev) => {
+    if (qr && qr !== prev) addLog("New QR code issued", "info");
+  },
+);
+
+const EventSource = NativeEventSource || EventSourcePolyfill;
+let es: EventSource | undefined;
+onMounted(() => {
+  window.addEventListener("popstate", onPopState);
+  if (isAuthRoute.value) return;
+  axios
+    .get("/auth/me")
+    .then(({ data }) => {
+      username.value = data.user?.username || "";
+    })
+    .catch(() => {});
+  es = new EventSource(`/panel/sse`);
   es.onopen = () => {
-    addLog("Stream connection established", "success");
-    connected.value = true;
+    addLog("Stream connected", "success");
+    streamConnected.value = true;
   };
   es.onerror = () => {
-    addLog("Connection lost. Attempting to reconnect...", "error");
-    connected.value = false;
+    if (streamConnected.value) addLog("Stream lost, reconnecting", "error");
+    streamConnected.value = false;
   };
   es.onmessage = (event) => {
     const { state, user, connection, qr_code, pairing } = JSON.parse(event.data);
@@ -323,74 +339,9 @@ const startStream = () => {
     data.qrcode = qr_code;
     data.pairing = pairing || { code: "", phone_number: "", requested_at: null };
   };
-};
-const requestPairingCode = async () => {
-  addLog(`Requesting pairing code for ${pairingPhoneNumber.value}...`, "info");
-  isLoadingPairing.value = true;
-  try {
-    const response = await axios.post(`${PANEL_API_URL}/panel/api/pairing-code`, { phone_number: pairingPhoneNumber.value });
-    data.pairing.code = response.data.pairing_code;
-    data.pairing.phone_number = response.data.phone_number;
-    data.pairing.requested_at = Date.now();
-    addLog(response.data.message, "success");
-    showToast("Pairing code generated", "success");
-  } catch (error: any) {
-    const message = error.response?.data?.message || error.response?.data || "Failed to request pairing code";
-    addLog(message, "error");
-    showToast(message, "error");
-  } finally {
-    isLoadingPairing.value = false;
-  }
-};
-const restartSession = async () => {
-  addLog("Initiating session restart...", "info");
-  isLoadingAction.value = true;
-  try {
-    const response = await axios.post(`${PANEL_API_URL}/panel/api/restart`, {});
-    addLog(response.data.message, "success");
-  } catch (error: any) {
-    const message = error.response?.data?.message || "Restart failed";
-    addLog(message, "error");
-  } finally {
-    isLoadingAction.value = false;
-  }
-};
-const logout = async () => {
-  addLog("Logging out...", "info");
-  isLoadingAction.value = true;
-  try {
-    const response = await axios.post(`${PANEL_API_URL}/panel/api/logout`, {});
-    addLog(response.data.message, "success");
-  } catch (error: any) {
-    const message = error.response?.data?.message || "Logout failed";
-    addLog(message, "error");
-  } finally {
-    isLoadingAction.value = false;
-  }
-};
-const testSendMessage = async () => {
-  const currentPhoneNumber = data.user?.id?.split(":")[0];
-  if (!currentPhoneNumber || currentPhoneNumber === "-") {
-    addLog("No active session found. Please scan QR code first", "error");
-    return;
-  }
-  addLog(`Sending test message to ${currentPhoneNumber}...`, "info");
-  isLoadingAction.value = true;
-  try {
-    const response = await axios.post(`${PANEL_API_URL}/panel/api/send-message`, { to: currentPhoneNumber, message: "Test Message from WhatsApp Gateway" });
-    addLog(response.data.message, "success");
-  } catch (error: any) {
-    const message = error.response?.data?.message || "Failed to send message";
-    addLog(message, "error");
-  } finally {
-    isLoadingAction.value = false;
-  }
-};
-
-onMounted(() => {
-  nextTick(() => startStream());
 });
 onBeforeUnmount(() => {
-  es.close();
+  window.removeEventListener("popstate", onPopState);
+  es?.close();
 });
 </script>
