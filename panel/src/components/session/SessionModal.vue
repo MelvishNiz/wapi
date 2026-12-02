@@ -66,15 +66,15 @@
             </ol>
 
             <div v-if="linkMethod === 'pairing' && current.pairing.code" class="mt-5 rounded-xl border border-accent/40 bg-accent-soft p-4">
-              <p class="text-xs text-muted">Code for <span class="tabular font-medium text-ink">+{{ current.pairing.phone_number }}</span></p>
-              <div class="mt-3 flex flex-wrap items-center gap-3">
-                <div class="flex items-center gap-1 font-mono text-xl font-semibold" :aria-label="current.pairing.code">
-                  <template v-for="(char, i) in current.pairing.code" :key="i">
-                    <span v-if="i === 4" class="px-0.5 text-faint" aria-hidden="true">–</span>
-                    <span class="grid h-10 w-8 place-items-center rounded-md border border-line-strong bg-surface" aria-hidden="true">{{ char }}</span>
-                  </template>
-                </div>
-                <button class="btn btn-sm btn-icon" type="button" title="Copy code" aria-label="Copy code" @click="copy(current.pairing.code, 'Pairing code')"><i class="icon-[material-symbols--content-copy-rounded]"></i></button>
+              <div class="flex items-center justify-between gap-2">
+                <p class="min-w-0 truncate text-xs text-muted">Code for <span class="tabular font-medium text-ink">+{{ current.pairing.phone_number }}</span></p>
+                <button class="btn btn-sm btn-icon shrink-0" type="button" title="Copy code" aria-label="Copy code" @click="copy(current.pairing.code, 'Pairing code')"><i class="icon-[material-symbols--content-copy-rounded]"></i></button>
+              </div>
+              <div class="mt-3 flex items-center gap-1 font-mono text-lg font-semibold" role="text" :aria-label="current.pairing.code">
+                <template v-for="(char, i) in current.pairing.code" :key="i">
+                  <span v-if="i === 4" class="shrink-0 text-faint" aria-hidden="true">–</span>
+                  <span class="grid h-10 min-w-0 max-w-9 flex-1 place-items-center rounded-md border border-line-strong bg-surface" aria-hidden="true">{{ char }}</span>
+                </template>
               </div>
             </div>
           </div>
