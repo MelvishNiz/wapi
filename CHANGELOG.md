@@ -1,3 +1,16 @@
+# [1.7.0](https://github.com/MelvishNiz/wapi/compare/v1.6.0...v1.7.0) (2026-12-02)
+
+
+### Bug Fixes
+
+* **panel:** keep pairing code boxes within card ([cd1bb13](https://github.com/MelvishNiz/wapi/commit/cd1bb1353af067ef39162842fd69c8242aa9c776))
+
+
+### Features
+
+* **dashboard:** replace bot commands card with combos ([61cc6f1](https://github.com/MelvishNiz/wapi/commit/61cc6f14436f72d174c51294a6a899df41be3bfb))
+* **sessions:** allow renaming session display name ([1519e7f](https://github.com/MelvishNiz/wapi/commit/1519e7f2e3d48b551eade511c3ce60a2fb0c5bd4))
+
 # [1.6.0](https://github.com/MelvishNiz/wapi/compare/v1.5.0...v1.6.0) (2026-12-02)
 
 
