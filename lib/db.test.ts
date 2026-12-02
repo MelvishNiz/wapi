@@ -26,6 +26,10 @@ test("auth + api keys", async () => {
   expect(s.createKey("mine", null, "default", "my-custom-key-1234")!.key).toBe("my-custom-key-1234");
   expect(s.verifyKey("my-custom-key-1234")).toBe("default");
   expect(s.createKey("dup", null, "default", "my-custom-key-1234")).toBeNull();
+  expect(s.updateKey(id, "svc", "default", Date.now() - 1)).toBe(true);
+  expect(s.verifyKey(fresh)).toBeNull();
+  expect(s.updateKey(id, "svc", "default", null)).toBe(true);
+  expect(s.verifyKey(fresh)).toBe("default");
   expect(s.deleteKey(id)).toBe(true);
   expect(s.verifyKey(fresh)).toBeNull();
 

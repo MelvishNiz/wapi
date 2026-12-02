@@ -271,10 +271,13 @@ export const PanelController = new Elysia()
     "/panel/api/api-keys/:id",
     ({ params, body }) => {
       if (!store.listCombos().some((c) => c.id === body.comboId)) throw status(422, "Combo not found");
-      if (!store.updateKey(params.id, body.name.trim(), body.comboId)) throw status(404, "API key not found");
+      if (!store.updateKey(params.id, body.name.trim(), body.comboId, body.expiresAt)) throw status(404, "API key not found");
       return { message: "API key updated" };
     },
-    { params: t.Object({ id: t.String() }), body: t.Object({ name: t.String({ minLength: 1, maxLength: 64 }), comboId: t.String({ minLength: 1 }) }) },
+    {
+      params: t.Object({ id: t.String() }),
+      body: t.Object({ name: t.String({ minLength: 1, maxLength: 64 }), comboId: t.String({ minLength: 1 }), expiresAt: t.Nullable(t.Number()) }),
+    },
   )
   .delete(
     "/panel/api/api-keys/:id",

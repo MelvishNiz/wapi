@@ -124,7 +124,8 @@ export const openDb = (path: string) => {
     },
     // undefined = no such key, null = created before plaintext was stored
     getKey: (id: string) => db.query<{ key: string | null }, { id: string }>("SELECT key FROM api_keys WHERE id = $id").get({ id })?.key,
-    updateKey: (id: string, name: string, comboId: string) => db.query("UPDATE api_keys SET name = $n, combo_id = $c WHERE id = $id").run({ id, n: name, c: comboId }).changes > 0,
+    updateKey: (id: string, name: string, comboId: string, expiresAt: number | null) =>
+      db.query("UPDATE api_keys SET name = $n, combo_id = $c, expires_at = $e WHERE id = $id").run({ id, n: name, c: comboId, e: expiresAt }).changes > 0,
     deleteKey: (id: string) => db.query("DELETE FROM api_keys WHERE id = $id").run({ id }).changes > 0,
     // combo id of a valid key, null otherwise (keys without combo are rejected)
     verifyKey: (plain: string) => {
