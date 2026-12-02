@@ -10,7 +10,7 @@
         <p v-if="!sessions.length" class="hint">No sessions yet. Add one on the Sessions page.</p>
         <label v-for="s in sessions" :key="s.id" class="mt-1 flex items-center gap-2 text-sm">
           <input v-model="picked" type="checkbox" :value="s.id">
-          <span class="dot" :data-tone="s.state === 'READY' ? 'ok' : 'warn'"></span>{{ s.id }}
+          <span class="dot" :data-tone="s.state === 'READY' ? 'ok' : 'warn'"></span>{{ s.name || s.id }}
           <span v-if="s.user?.id" class="tabular text-muted">+{{ s.user.id.split(":")[0]?.split("@")[0] }}</span>
         </label>
       </fieldset>

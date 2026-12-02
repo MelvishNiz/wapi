@@ -20,7 +20,7 @@ export const sessionStatus = (s: WaSession | undefined, online: boolean): Sessio
   return { tone: "danger", label: "Disconnected", icon: "icon-[material-symbols--link-off-rounded]", title: "WhatsApp is disconnected", detail: "The session is closed. Reconnecting automatically." };
 };
 
-export type SessionBusy = "" | "add" | "delete" | "logout" | "pairing" | "test";
+export type SessionBusy = "" | "add" | "delete" | "logout" | "pairing" | "rename" | "test";
 
 // Session API call with busy flag; messages are tagged `[id]` so the session modal can filter its activity log
 export const useSessionRun = () => {

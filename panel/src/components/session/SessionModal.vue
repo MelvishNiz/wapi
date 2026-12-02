@@ -1,5 +1,5 @@
 <template>
-  <Modal v-if="current" wide :title="`Session “${current.id}”`" @close="close">
+  <Modal v-if="current" wide :title="`Session “${displayName}”`" @close="close">
     <!-- Hero: who this session is and how it's doing -->
     <template #header>
       <header class="session-hero -m-5 mb-0 border-b border-line p-5" :data-tone="status.tone" aria-live="polite">
@@ -11,7 +11,15 @@
             </div>
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <DialogTitle class="truncate text-xl font-semibold tracking-tight">{{ current.id }}</DialogTitle>
+                <form v-if="editingName" class="flex items-center gap-1" @submit.prevent="saveName">
+                  <input ref="nameInput" v-model="nameDraft" class="field h-8 w-48 text-base" maxlength="64" :placeholder="current.id" aria-label="Session name" @keydown.esc.stop.prevent="editingName = false">
+                  <button class="btn btn-sm btn-icon" type="submit" title="Save" aria-label="Save name" :disabled="busy !== ''"><i class="icon-[material-symbols--check-rounded]"></i></button>
+                  <button class="btn btn-sm btn-icon" type="button" title="Cancel" aria-label="Cancel" @click="editingName = false"><i class="icon-[material-symbols--close-rounded]"></i></button>
+                </form>
+                <template v-else>
+                  <DialogTitle class="truncate text-xl font-semibold tracking-tight">{{ displayName }}</DialogTitle>
+                  <button class="btn btn-sm btn-icon" type="button" title="Rename" aria-label="Rename session" @click="startRename"><i class="icon-[material-symbols--edit-outline-rounded]"></i></button>
+                </template>
                 <span class="badge" :data-tone="status.tone">
                   <i :class="[status.icon, { 'animate-spin': status.spin }]" aria-hidden="true"></i>{{ status.label }}
                 </span>
@@ -127,7 +135,7 @@
 <script setup lang="ts">
 import { DialogDescription, DialogTitle } from "@headlessui/vue";
 import axios from "axios";
-import { computed, ref } from "vue";
+import { computed, nextTick, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { confirmDialog, confirmState } from "../../confirm";
 import { phoneOf, sessionStatus, useSessionRun } from "../../session";
@@ -148,8 +156,21 @@ const ready = computed(() => current.value?.state === "READY");
 // Linked but momentarily disconnected still needs Log out
 const linked = computed(() => ready.value || !!current.value?.user?.id);
 
+const displayName = computed(() => current.value?.name || id.value);
+const editingName = ref(false);
+const nameDraft = ref("");
+const nameInput = ref<HTMLInputElement>();
+const startRename = async () => {
+  nameDraft.value = current.value?.name || "";
+  editingName.value = true;
+  await nextTick();
+  nameInput.value?.focus();
+};
+const saveName = async () => {
+  if (await run("rename", id.value, "Renaming session", "Failed to rename session", () => axios.patch(base.value, { name: nameDraft.value }))) editingName.value = false;
+};
 const initials = computed(() => {
-  const words = id.value.split(/[\s_-]+/).filter(Boolean);
+  const words = displayName.value.split(/[\s_-]+/).filter(Boolean);
   return words.slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
 });
 

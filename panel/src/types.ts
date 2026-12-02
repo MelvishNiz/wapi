@@ -5,6 +5,7 @@ export type LogEntry = { id: number; time: Date; level: LogLevel; message: strin
 // One WhatsApp session as pushed by /panel/sse
 export type WaSession = {
   id: string;
+  name: string | null;
   qr_code: string;
   user: { id: string | null; name: string | null; lid: string | null };
   connection: string | null;

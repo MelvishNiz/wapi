@@ -22,7 +22,8 @@
           <tbody>
             <tr v-for="s in sessions" :key="s.id">
               <td>
-                <p class="font-medium">{{ s.id }}</p>
+                <p class="font-medium">{{ s.name || s.id }}</p>
+                <p v-if="s.name" class="text-xs text-muted">{{ s.id }}</p>
               </td>
               <td class="tabular text-muted">{{ phoneOf(s) ? `+${phoneOf(s)}` : "–" }}</td>
               <td>

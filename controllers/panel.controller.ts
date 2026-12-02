@@ -11,6 +11,7 @@ import { Helper } from "../utils/helper";
 import { credentials, password } from "./auth.controller";
 
 const panelStatusOf = (s: Session) => ({
+  name: store.waSessionName(s.id),
   ...statusOf(s),
   qr_code: s.data.qr || "",
   sync: (s.sock.user && s.data.sync) || null,
@@ -96,6 +97,14 @@ export const PanelController = new Elysia()
         phone_number: t.String({ minLength: 8 }),
       }),
     },
+  )
+  .patch(
+    "/panel/api/sessions/:sid",
+    ({ params, body }) => {
+      store.renameWaSession(sessionOr404(params.sid).id, body.name.trim() || null);
+      return { message: "Session renamed" };
+    },
+    { params: sid, body: t.Object({ name: t.String({ maxLength: 64 }) }) },
   )
   .post(
     "/panel/api/sessions/:sid/logout",

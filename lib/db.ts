@@ -27,6 +27,8 @@ export const openDb = (path: string) => {
   // Multi-session + combos. First run seeds session/combo "default" and binds existing keys to it.
   const fresh = !db.query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'wa_sessions'").get();
   db.run(`CREATE TABLE IF NOT EXISTS wa_sessions (id TEXT PRIMARY KEY, created_at INTEGER NOT NULL)`);
+  // Display label; id stays immutable (auth state, combos, URLs key on it)
+  if (!db.query("SELECT 1 FROM pragma_table_info('wa_sessions') WHERE name = 'name'").get()) db.run("ALTER TABLE wa_sessions ADD COLUMN name TEXT");
   db.run(`CREATE TABLE IF NOT EXISTS combos (id TEXT PRIMARY KEY, name TEXT NOT NULL)`);
   db.run(
     `CREATE TABLE IF NOT EXISTS combo_sessions (combo_id TEXT NOT NULL REFERENCES combos(id) ON DELETE CASCADE, session_id TEXT NOT NULL REFERENCES wa_sessions(id) ON DELETE CASCADE, PRIMARY KEY (combo_id, session_id))`,
@@ -37,7 +39,7 @@ export const openDb = (path: string) => {
   if (!db.query("SELECT 1 FROM pragma_table_info('api_keys') WHERE name = 'combo_id'").get()) db.run("ALTER TABLE api_keys ADD COLUMN combo_id TEXT REFERENCES combos(id)");
   if (fresh) {
     db.transaction(() => {
-      db.run("INSERT INTO wa_sessions VALUES ('default', unixepoch() * 1000)");
+      db.run("INSERT INTO wa_sessions (id, created_at) VALUES ('default', unixepoch() * 1000)");
       db.run("INSERT INTO combos VALUES ('default', 'Default')");
       db.run("INSERT INTO combo_sessions VALUES ('default', 'default')");
       db.run("UPDATE api_keys SET combo_id = 'default' WHERE combo_id IS NULL");
@@ -141,7 +143,9 @@ export const openDb = (path: string) => {
         .query<{ id: string }, []>("SELECT id FROM wa_sessions ORDER BY created_at")
         .all()
         .map((r) => r.id),
-    addWaSession: (id: string) => db.query("INSERT INTO wa_sessions VALUES ($id, $now) ON CONFLICT DO NOTHING").run({ id, now: Date.now() }).changes > 0,
+    addWaSession: (id: string) => db.query("INSERT INTO wa_sessions (id, created_at) VALUES ($id, $now) ON CONFLICT DO NOTHING").run({ id, now: Date.now() }).changes > 0,
+    waSessionName: (id: string) => db.query<{ name: string | null }, [string]>("SELECT name FROM wa_sessions WHERE id = ?").get(id)?.name ?? null,
+    renameWaSession: (id: string, name: string | null) => db.query("UPDATE wa_sessions SET name = $name WHERE id = $id").run({ id, name }).changes > 0,
     deleteWaSession: (id: string) => db.query("DELETE FROM wa_sessions WHERE id = $id").run({ id }).changes > 0,
 
     listCombos: () =>

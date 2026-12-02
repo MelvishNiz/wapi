@@ -19,7 +19,7 @@
           <router-link :to="`/sessions/${encodeURIComponent(s.id)}`" class="flex items-center gap-3 px-4 py-3 hover:bg-sunken">
             <span class="status-icon size-9 rounded-lg" :data-tone="sessionStatus(s, online).tone"><i :class="sessionStatus(s, online).icon" class="text-lg" aria-hidden="true"></i></span>
             <span class="min-w-0 flex-1">
-              <span class="block truncate font-medium">{{ s.id }}</span>
+              <span class="block truncate font-medium">{{ s.name || s.id }}</span>
               <span class="tabular block truncate text-xs text-muted">{{ phoneOf(s) ? `+${phoneOf(s)}` : "not linked" }}</span>
             </span>
             <span class="badge" :data-tone="sessionStatus(s, online).tone">{{ sessionStatus(s, online).label }}</span>
