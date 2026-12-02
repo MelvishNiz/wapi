@@ -1,3 +1,12 @@
+# [1.5.0](https://github.com/MelvishNiz/wapi/compare/v1.4.0...v1.5.0) (2026-12-02)
+
+
+### Features
+
+* **lib:** add send throttle and combo session picker ([010063b](https://github.com/MelvishNiz/wapi/commit/010063b63ec98833d6bc99ab47852072c83d3f23))
+* **panel:** manage sessions and combos with routed pages ([46a95d6](https://github.com/MelvishNiz/wapi/commit/46a95d6c77fce06226b61a30e29395659112bc51))
+* **session:** support multiple WhatsApp sessions grouped into combos ([c45c420](https://github.com/MelvishNiz/wapi/commit/c45c420f8bd958e7b48c4d206c6d36d339f2fdec))
+
 # [1.4.0](https://github.com/MelvishNiz/wapi/compare/v1.3.0...v1.4.0) (2026-12-01)
 
 
