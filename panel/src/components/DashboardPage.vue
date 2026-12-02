@@ -63,7 +63,7 @@ type Stats = {
   uptime: number;
   memory: number;
   versions: { wapi: string; baileys: string; bun: string };
-  commands: { total: number; enabled: number; webhook: number };
+  combos: { total: number; offline: number };
   keys: { total: number; expired: number; recent: { name: string; last_used_at: number }[] };
   admins: number;
 };
@@ -80,13 +80,7 @@ const cards = computed(() => {
       value: `${sessions.value.filter((x) => x.state === "READY").length}/${sessions.value.length}`,
       hint: "connected",
     },
-    {
-      label: "Bot commands",
-      icon: "icon-[material-symbols--smart-toy-outline-rounded]",
-      path: "/sessions",
-      value: s?.commands.total,
-      hint: s && `${s.commands.enabled} enabled · ${s.commands.webhook} webhook, all sessions`,
-    },
+    { label: "Combos", icon: "icon-[material-symbols--stacks-outline-rounded]", path: "/combos", value: s?.combos.total, hint: s && `${s.combos.offline} with no session online` },
     { label: "API keys", icon: "icon-[material-symbols--key-outline-rounded]", path: "/api-keys", value: s?.keys.total, hint: s && `${s.keys.expired} expired` },
     { label: "Admins", icon: "icon-[material-symbols--group-outline-rounded]", path: "/admins", value: s?.admins, hint: s && "Full panel access" },
   ];

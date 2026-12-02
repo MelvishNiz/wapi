@@ -30,15 +30,16 @@ export const PanelController = new Elysia()
   // Session cookie auth (see AuthController for login/setup)
   .use(SessionAuthPlugin())
   .get("/panel/api/status", () => getPanelStatus())
-  .get("/panel/api/dashboard", async () => {
-    const commands = (await Promise.all(store.listWaSessions().map((id) => GroupBotService.listCommands(id)))).flat();
+  .get("/panel/api/dashboard", () => {
+    const combos = store.listCombos();
     const keys = store.listKeys();
     const now = Date.now();
     return {
       uptime: Math.floor(process.uptime()),
       memory: process.memoryUsage().rss,
       versions: { wapi: pkg.version, baileys: baileysPkg.version, bun: Bun.version },
-      commands: { total: commands.length, enabled: commands.filter((c) => c.enabled).length, webhook: commands.filter((c) => c.type === "webhook").length },
+      // Offline combo = API keys bound to it get 503
+      combos: { total: combos.length, offline: combos.filter((c) => !c.sessions.some((id) => getSession(id)?.sock.user)).length },
       keys: {
         total: keys.length,
         expired: keys.filter((k) => k.expires_at && k.expires_at < now).length,

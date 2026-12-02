@@ -23,7 +23,7 @@
               <td>
                 <span v-if="!combo.sessions.length" class="text-warn-text">No sessions, sends will fail</span>
                 <span v-else class="flex flex-wrap gap-1.5">
-                  <span v-for="id in combo.sessions" :key="id" class="badge" :data-tone="sessions.find((s) => s.id === id)?.state === 'READY' ? 'ok' : 'warn'">{{ id }}</span>
+                  <span v-for="id in combo.sessions" :key="id" class="badge" :data-tone="sessions.find((s) => s.id === id)?.state === 'READY' ? 'ok' : 'warn'">{{ sessions.find((s) => s.id === id)?.name || id }}</span>
                 </span>
               </td>
               <td>
