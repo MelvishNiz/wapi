@@ -1,3 +1,10 @@
+# [1.6.0](https://github.com/MelvishNiz/wapi/compare/v1.5.0...v1.6.0) (2026-12-02)
+
+
+### Features
+
+* **api-keys:** allow editing key expiry ([507f2f6](https://github.com/MelvishNiz/wapi/commit/507f2f6a447d082aad2b8dd6c3a106aca34ba23b))
+
 # [1.5.0](https://github.com/MelvishNiz/wapi/compare/v1.4.0...v1.5.0) (2026-12-02)
 
 
