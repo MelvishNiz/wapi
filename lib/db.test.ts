@@ -13,21 +13,34 @@ test("auth + api keys", async () => {
   s.deleteSession(token);
   expect(s.getSessionUser(token)).toBeNull();
 
-  const { id, key } = s.createKey("svc", null)!;
-  expect(s.verifyKey(key)).toBe(true);
-  expect(s.verifyKey(`${key}x`)).toBe(false);
+  const { id, key } = s.createKey("svc", null, "default")!;
+  expect(s.verifyKey(key)).toBe("default");
+  expect(s.verifyKey(`${key}x`)).toBeNull();
   const fresh = s.regenerateKey(id)!;
-  expect(s.verifyKey(key)).toBe(false);
-  expect(s.verifyKey(fresh)).toBe(true);
+  expect(s.verifyKey(key)).toBeNull();
+  expect(s.verifyKey(fresh)).toBe("default");
   expect(s.getKey(id)).toBe(fresh);
   expect(s.getKey("nope")).toBeUndefined();
   expect(s.listKeys()[0]!.last_used_at).not.toBeNull();
-  expect(s.verifyKey(s.createKey("old", Date.now() - 1)!.key)).toBe(false);
-  expect(s.createKey("mine", null, "my-custom-key-1234")!.key).toBe("my-custom-key-1234");
-  expect(s.verifyKey("my-custom-key-1234")).toBe(true);
-  expect(s.createKey("dup", null, "my-custom-key-1234")).toBeNull();
+  expect(s.verifyKey(s.createKey("old", Date.now() - 1, "default")!.key)).toBeNull();
+  expect(s.createKey("mine", null, "default", "my-custom-key-1234")!.key).toBe("my-custom-key-1234");
+  expect(s.verifyKey("my-custom-key-1234")).toBe("default");
+  expect(s.createKey("dup", null, "default", "my-custom-key-1234")).toBeNull();
   expect(s.deleteKey(id)).toBe(true);
-  expect(s.verifyKey(fresh)).toBe(false);
+  expect(s.verifyKey(fresh)).toBeNull();
+
+  // combos + affinity
+  expect(s.listWaSessions()).toEqual(["default"]);
+  expect(s.addWaSession("b")).toBe(true);
+  const combo = s.createCombo("pair", ["default", "b", "ghost"]);
+  expect(s.comboSessions(combo).sort()).toEqual(["b", "default"]);
+  expect(s.deleteCombo("default")).toBeNull(); // still used by keys
+  s.touchAffinity("b", "x@s.whatsapp.net");
+  expect(s.recentSenders("x@s.whatsapp.net")).toEqual(["b"]);
+  expect(s.deleteWaSession("b")).toBe(true);
+  expect(s.comboSessions(combo)).toEqual(["default"]);
+  expect(s.recentSenders("x@s.whatsapp.net")).toEqual([]);
+  expect(s.deleteCombo(combo)).toBe(true);
 });
 
 test("users", async () => {

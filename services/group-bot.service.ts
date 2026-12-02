@@ -172,18 +172,19 @@ function createId() {
   return `cmd_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
-async function readStore(): Promise<GroupBotStore> {
-  const commands = db.kvGet<GroupBotCommand[]>("commands");
-  const settings = db.kvGet<GroupBotSettings>("settings");
+// Commands and whitelist are stored per WhatsApp session
+async function readStore(sid: string): Promise<GroupBotStore> {
+  const commands = db.kvGet<GroupBotCommand[]>(`commands:${sid}`);
+  const settings = db.kvGet<GroupBotSettings>(`settings:${sid}`);
   return {
     commands: Array.isArray(commands) ? commands : fallbackCommands.map((command) => ({ ...command })),
     settings: { adminWhitelist: (settings?.adminWhitelist || []).map((admin) => normalizeAdminJid(admin)).filter(Boolean) },
   };
 }
 
-async function writeStore(data: GroupBotStore) {
-  db.kvSet("commands", data.commands);
-  db.kvSet("settings", data.settings);
+async function writeStore(sid: string, data: GroupBotStore) {
+  db.kvSet(`commands:${sid}`, data.commands);
+  db.kvSet(`settings:${sid}`, data.settings);
 }
 
 function validateInput(input: GroupBotCommandInput) {
@@ -393,8 +394,8 @@ async function executeWebhook(command: GroupBotCommand, ctx: CommandContext) {
 export const GroupBotService = {
   getMessageText,
 
-  async listCommands() {
-    const store = await readStore();
+  async listCommands(sid: string) {
+    const store = await readStore(sid);
     return store.commands
       .map((command) => ({
         ...command,
@@ -408,34 +409,34 @@ export const GroupBotService = {
       .sort((a, b) => a.trigger.localeCompare(b.trigger));
   },
 
-  async getSettings() {
-    const store = await readStore();
+  async getSettings(sid: string) {
+    const store = await readStore(sid);
     return store.settings;
   },
 
-  async updateSettings(input: GroupBotSettings) {
-    const store = await readStore();
+  async updateSettings(sid: string, input: GroupBotSettings) {
+    const store = await readStore(sid);
     const settings: GroupBotSettings = {
       adminWhitelist: [...new Set((input.adminWhitelist || []).map((admin) => normalizeAdminJid(admin)).filter(Boolean))],
     };
 
-    await writeStore({ ...store, settings });
+    await writeStore(sid, { ...store, settings });
     return settings;
   },
 
-  async isSenderAllowed(message: WAMessage) {
+  async isSenderAllowed(sid: string, message: WAMessage) {
     if (message.key.fromMe) return true;
 
-    const { adminWhitelist } = await this.getSettings();
+    const { adminWhitelist } = await this.getSettings(sid);
     if (adminWhitelist.length === 0) return true;
 
     const allowedAdmins = new Set(adminWhitelist);
     return getSenderJids(message).some((jid) => allowedAdmins.has(jid));
   },
 
-  async createCommand(input: GroupBotCommandInput) {
+  async createCommand(sid: string, input: GroupBotCommandInput) {
     const commandInput = validateInput(input);
-    const store = await readStore();
+    const store = await readStore(sid);
     if (store.commands.length >= MAX_COMMANDS) throw new Error(`Maximum ${MAX_COMMANDS} commands reached`);
     if (findDuplicate(store.commands, commandInput)) throw new Error("Command trigger already exists");
 
@@ -448,13 +449,13 @@ export const GroupBotService = {
     };
 
     store.commands.push(command);
-    await writeStore(store);
+    await writeStore(sid, store);
     return command;
   },
 
-  async updateCommand(id: string, input: GroupBotCommandInput) {
+  async updateCommand(sid: string, id: string, input: GroupBotCommandInput) {
     const commandInput = validateInput(input);
-    const store = await readStore();
+    const store = await readStore(sid);
     const index = store.commands.findIndex((command) => command.id === id);
     if (index < 0) throw new Error("Command not found");
     if (findDuplicate(store.commands, commandInput, id)) throw new Error("Command trigger already exists");
@@ -470,26 +471,26 @@ export const GroupBotService = {
     };
 
     store.commands[index] = command;
-    await writeStore(store);
+    await writeStore(sid, store);
     return command;
   },
 
-  async deleteCommand(id: string) {
-    const store = await readStore();
+  async deleteCommand(sid: string, id: string) {
+    const store = await readStore(sid);
     const nextCommands = store.commands.filter((command) => command.id !== id);
     if (nextCommands.length === store.commands.length) throw new Error("Command not found");
 
-    await writeStore({ ...store, commands: nextCommands });
+    await writeStore(sid, { ...store, commands: nextCommands });
   },
 
-  async buildReply(message: WAMessage, groupJid: string, metadata: GroupMetadata) {
-    const text = getMessageText(message);
-    if (!text.startsWith(DEFAULT_PREFIX)) return null;
+  // Enabled command of this session matching the message text
+  async findCommand(sid: string, text: string) {
+    return (await this.listCommands(sid)).find((command) => commandMatches(command, { text } as CommandContext));
+  },
 
-    const commands = await this.listCommands();
+  async buildReply(command: GroupBotCommand, message: WAMessage, groupJid: string, metadata: GroupMetadata) {
+    const text = getMessageText(message);
     const ctx = { message, groupJid, metadata, text };
-    const command = commands.find((candidate) => commandMatches(candidate, ctx));
-    if (!command) return null;
 
     return {
       command,

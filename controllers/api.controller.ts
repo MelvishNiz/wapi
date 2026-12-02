@@ -1,49 +1,66 @@
 import Elysia, { status, t } from "elysia";
-import { data, sock } from "../lib/baileys";
+import { getSession, pickComboSession, statusOf } from "../lib/baileys";
+import { store } from "../lib/db";
 import { AccessTokenPlugin } from "../plugins/access-token";
 import { Helper } from "../utils/helper";
 
-const getState = () => {
-  const user = sock.user || null;
-  let state = "NOT_READY";
-  if (!user && (data.qr || data.pairingCode)) state = "AUTH_REQUIRED";
-  else if (user) state = "READY";
-  return state as "READY" | "NOT_READY" | "AUTH_REQUIRED";
+const userSchema = t.Object({
+  id: t.MaybeEmpty(t.String()),
+  name: t.MaybeEmpty(t.String()),
+  lid: t.MaybeEmpty(t.String()),
+});
+
+const send = async (comboId: string, jid: string, body: { message?: string; document?: File }) => {
+  const session = await pickComboSession(comboId, jid);
+  if (!session) throw status(503, jid.endsWith("@g.us") ? "No connected session of this combo is in that group" : "No connected session in this combo");
+
+  if (body.message) await session.sock.sendMessage(jid, { text: body.message });
+  if (body.document) {
+    await session.sock.sendMessage(jid, {
+      document: Buffer.from(await body.document.arrayBuffer()),
+      mimetype: body.document.type || "application/octet-stream",
+      fileName: body.document.name || "file",
+    });
+  }
+  store.touchAffinity(session.id, jid);
+  return session;
 };
+
 export const ApiController = new Elysia({ prefix: "/api" })
   // Access Token Plugins
   .use(AccessTokenPlugin())
 
-  // Get Status
+  // Get Status: each session of the key's combo; ready when any session can send
   .get(
     "/status",
-    async () => {
-      const state = getState();
-      const user = sock.user || null;
-
+    async ({ comboId }) => {
+      const sessions = store.comboSessions(comboId).flatMap((id) => {
+        const s = getSession(id);
+        return s ? [statusOf(s)] : [];
+      });
+      const connected = sessions.filter((s) => s.state === "READY").length;
       return {
-        state,
-        user: {
-          id: user?.id || null,
-          name: user?.name || null,
-          lid: user?.lid || null,
-        },
-        connection: data.connection || null,
+        ready: connected > 0,
+        connected,
+        total: sessions.length,
+        sessions,
       };
     },
     {
-      detail: { description: "Get public WhatsApp Client status", security: [{ ACCESS_TOKEN: [] }] },
+      detail: { description: "Status of each WhatsApp session behind the key. `ready` is true when at least one session can send.", security: [{ ACCESS_TOKEN: [] }] },
       response: {
         200: t.Object({
-          state: t.String(),
-          user: t.MaybeEmpty(
+          ready: t.Boolean(),
+          connected: t.Number(),
+          total: t.Number(),
+          sessions: t.Array(
             t.Object({
-              id: t.MaybeEmpty(t.String()),
-              name: t.MaybeEmpty(t.String()),
-              lid: t.MaybeEmpty(t.String()),
+              id: t.String(),
+              state: t.String({ description: "READY | AUTH_REQUIRED | NOT_READY" }),
+              user: userSchema,
+              connection: t.MaybeEmpty(t.String()),
             }),
           ),
-          connection: t.MaybeEmpty(t.String()),
         }),
       },
     },
@@ -51,27 +68,14 @@ export const ApiController = new Elysia({ prefix: "/api" })
   // Send Message
   .post(
     "/send-message",
-    async ({ body }) => {
-      const state = getState();
-      if (state !== "READY") throw status(500, "Not ready");
+    async ({ body, comboId }) => {
       const { isValid, international } = Helper.validatePhoneNumber(body.to);
       if (!isValid || !international) throw status(422, `Invalid phone number format ${body.to}`);
 
-      if (body.message) {
-        await sock.sendMessage(Helper.toJid(body.to), {
-          text: body.message,
-        });
-      }
-      if (body.document) {
-        await sock.sendMessage(Helper.toJid(body.to), {
-          document: Buffer.from(await body.document.arrayBuffer()),
-          mimetype: body.document.type || "application/octet-stream",
-          fileName: body.document.name || "file",
-        });
-      }
-
+      const session = await send(comboId, Helper.toJid(body.to), body);
       return {
         message: `Message sent to ${body.to}`,
+        session_id: session.id,
       };
     },
     {
@@ -91,6 +95,7 @@ export const ApiController = new Elysia({ prefix: "/api" })
       response: {
         200: t.Object({
           message: t.String(),
+          session_id: t.String(),
         }),
       },
     },
@@ -98,28 +103,14 @@ export const ApiController = new Elysia({ prefix: "/api" })
   // Send Group Message
   .post(
     "/send-group-message",
-    async ({ body }) => {
-      const state = getState();
-      if (state !== "READY") throw status(500, "Not ready");
+    async ({ body, comboId }) => {
       if (!Helper.validateGroupJid(body.group_id)) throw status(422, `Invalid group id format ${body.group_id}`);
 
       const groupJid = Helper.toGroupJid(body.group_id);
-
-      if (body.message) {
-        await sock.sendMessage(groupJid, {
-          text: body.message,
-        });
-      }
-      if (body.document) {
-        await sock.sendMessage(groupJid, {
-          document: Buffer.from(await body.document.arrayBuffer()),
-          mimetype: body.document.type || "application/octet-stream",
-          fileName: body.document.name || "file",
-        });
-      }
-
+      const session = await send(comboId, groupJid, body);
       return {
         message: `Message sent to group ${groupJid}`,
+        session_id: session.id,
       };
     },
     {
@@ -139,6 +130,7 @@ export const ApiController = new Elysia({ prefix: "/api" })
       response: {
         200: t.Object({
           message: t.String(),
+          session_id: t.String(),
         }),
       },
     },

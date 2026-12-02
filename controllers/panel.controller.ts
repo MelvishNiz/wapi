@@ -2,7 +2,7 @@
 
 import baileysPkg from "baileys/package.json";
 import Elysia, { file, sse, status, t } from "elysia";
-import { data, requestWhatsAppPairingCode, sock } from "../lib/baileys";
+import { addSession, deleteSession, getSession, listSessions, requestWhatsAppPairingCode, type Session, statusOf } from "../lib/baileys";
 import { store } from "../lib/db";
 import pkg from "../package.json";
 import { SessionAuthPlugin } from "../plugins/session-auth";
@@ -10,39 +10,27 @@ import { GroupBotService } from "../services/group-bot.service";
 import { Helper } from "../utils/helper";
 import { credentials, password } from "./auth.controller";
 
-const getState = () => {
-  const user = sock.user || null;
-  let state = "NOT_READY";
-  if (!user && (data.qr || data.pairingCode)) state = "AUTH_REQUIRED";
-  else if (user) state = "READY";
-  return state as "READY" | "NOT_READY" | "AUTH_REQUIRED";
-};
-const getPairingStatus = () => ({
-  code: data.pairingCode || "",
-  phone_number: data.pairingPhoneNumber || "",
-  requested_at: data.pairingRequestedAt || null,
+const panelStatusOf = (s: Session) => ({
+  ...statusOf(s),
+  qr_code: s.data.qr || "",
+  sync: (s.sock.user && s.data.sync) || null,
+  pairing: { code: s.data.pairingCode || "", phone_number: s.data.pairingPhoneNumber || "", requested_at: s.data.pairingRequestedAt || null },
 });
-const getPanelStatus = () => {
-  const user = sock.user || null;
-  return {
-    state: getState(),
-    user: {
-      id: user?.id || null,
-      name: user?.name || null,
-      lid: user?.lid || null,
-    },
-    connection: data.connection || null,
-    qr_code: data.qr || "",
-    pairing: getPairingStatus(),
-  };
+const getPanelStatus = () => ({ sessions: listSessions().map(panelStatusOf) });
+const sessionOr404 = (id: string) => {
+  const s = getSession(id);
+  if (!s) throw status(404, "Session not found");
+  return s;
 };
+const sid = t.Object({ sid: t.String() });
+const comboBody = t.Object({ name: t.String({ minLength: 1, maxLength: 64 }), sessions: t.Array(t.String()) });
 
 export const PanelController = new Elysia()
   // Session cookie auth (see AuthController for login/setup)
   .use(SessionAuthPlugin())
   .get("/panel/api/status", () => getPanelStatus())
   .get("/panel/api/dashboard", async () => {
-    const commands = await GroupBotService.listCommands();
+    const commands = (await Promise.all(store.listWaSessions().map((id) => GroupBotService.listCommands(id)))).flat();
     const keys = store.listKeys();
     const now = Date.now();
     return {
@@ -68,17 +56,34 @@ export const PanelController = new Elysia()
       await new Promise((resolve) => setTimeout(resolve, 1000));
     }
   })
+  // WhatsApp sessions (one per phone number)
   .post(
-    "/panel/api/pairing-code",
-    async ({ body }) => {
-      const state = getState();
-      if (state === "READY") throw status(409, "WhatsApp session is already connected");
+    "/panel/api/sessions",
+    ({ body }) => {
+      if (!addSession(body.id)) throw status(409, "Session id already exists");
+      return { message: `Session ${body.id} created` };
+    },
+    { body: t.Object({ id: t.String({ minLength: 1, maxLength: 32, pattern: "^[a-zA-Z0-9_-]+$" }) }) },
+  )
+  .delete(
+    "/panel/api/sessions/:sid",
+    async ({ params }) => {
+      await deleteSession(sessionOr404(params.sid));
+      return { message: `Session ${params.sid} deleted` };
+    },
+    { params: sid },
+  )
+  .post(
+    "/panel/api/sessions/:sid/pairing-code",
+    async ({ params, body }) => {
+      const s = sessionOr404(params.sid);
+      if (s.sock.user) throw status(409, "WhatsApp session is already connected");
 
       const phoneNumber = body.phone_number.replace(/\D/g, "");
       const { isValid } = Helper.validatePhoneNumber(phoneNumber);
       if (!isValid) throw status(422, `Invalid phone number format ${body.phone_number}`);
 
-      const pairing = await requestWhatsAppPairingCode(phoneNumber);
+      const pairing = await requestWhatsAppPairingCode(s, phoneNumber);
       return {
         message: "Pairing code generated",
         pairing_code: pairing.pairingCode,
@@ -86,64 +91,88 @@ export const PanelController = new Elysia()
       };
     },
     {
+      params: sid,
       body: t.Object({
         phone_number: t.String({ minLength: 8 }),
       }),
     },
   )
-  .post("/panel/api/restart", () => {
-    setTimeout(() => {
-      process.exit();
-    }, 1000);
-    return { message: "Restart Success" };
-  })
-  .post("/panel/api/logout", async () => {
-    await sock.logout();
-    return { message: "Logout Success" };
-  })
   .post(
-    "/panel/api/send-message",
-    async ({ body }) => {
-      const state = getState();
-      if (state !== "READY") throw status(500, "Not ready");
+    "/panel/api/sessions/:sid/logout",
+    async ({ params }) => {
+      await sessionOr404(params.sid).sock.logout();
+      return { message: "Logout Success" };
+    },
+    { params: sid },
+  )
+  .post(
+    "/panel/api/sessions/:sid/send-message",
+    async ({ params, body }) => {
+      const s = sessionOr404(params.sid);
+      if (!s.sock.user) throw status(500, "Not ready");
       const { isValid, international } = Helper.validatePhoneNumber(body.to);
       if (!isValid || !international) throw status(422, `Invalid phone number format ${body.to}`);
 
-      await sock.sendMessage(Helper.toJid(body.to), { text: body.message });
+      await s.sock.sendMessage(Helper.toJid(body.to), { text: body.message });
       return { message: `Message sent to ${body.to}` };
     },
     {
+      params: sid,
       body: t.Object({
         to: t.String(),
         message: t.String(),
       }),
     },
   )
-  .get("/panel/api/group-bot/commands", async () => ({ commands: await GroupBotService.listCommands() }))
-  .get("/panel/api/group-bot/settings", async () => ({ settings: await GroupBotService.getSettings() }))
+  // Combos: group of sessions an API key sends through
+  .get("/panel/api/combos", () => ({ combos: store.listCombos() }))
+  .post("/panel/api/combos", ({ body }) => ({ id: store.createCombo(body.name.trim(), body.sessions), message: "Combo created" }), { body: comboBody })
   .put(
-    "/panel/api/group-bot/settings",
-    async ({ body }) => {
-      const settings = await GroupBotService.updateSettings(body);
+    "/panel/api/combos/:id",
+    ({ params, body }) => {
+      if (!store.updateCombo(params.id, body.name.trim(), body.sessions)) throw status(404, "Combo not found");
+      return { message: "Combo updated" };
+    },
+    { params: t.Object({ id: t.String() }), body: comboBody },
+  )
+  .delete(
+    "/panel/api/combos/:id",
+    ({ params }) => {
+      const res = store.deleteCombo(params.id);
+      if (res === null) throw status(409, "Combo is still used by an API key");
+      if (!res) throw status(404, "Combo not found");
+      return { message: "Combo deleted" };
+    },
+    { params: t.Object({ id: t.String() }) },
+  )
+  .get("/panel/api/sessions/:sid/group-bot/commands", async ({ params }) => ({ commands: await GroupBotService.listCommands(sessionOr404(params.sid).id) }), { params: sid })
+  .get("/panel/api/sessions/:sid/group-bot/settings", async ({ params }) => ({ settings: await GroupBotService.getSettings(sessionOr404(params.sid).id) }), { params: sid })
+  .put(
+    "/panel/api/sessions/:sid/group-bot/settings",
+    async ({ params, body }) => {
+      const settings = await GroupBotService.updateSettings(sessionOr404(params.sid).id, body);
       return { message: "Settings updated", settings };
     },
     {
+      params: sid,
       body: t.Object({
         adminWhitelist: t.Array(t.String()),
       }),
     },
   )
   .post(
-    "/panel/api/group-bot/commands",
-    async ({ body }) => {
+    "/panel/api/sessions/:sid/group-bot/commands",
+    async ({ params, body }) => {
+      sessionOr404(params.sid);
       try {
-        const command = await GroupBotService.createCommand(body);
+        const command = await GroupBotService.createCommand(params.sid, body);
         return { message: "Command created", command };
       } catch (err: any) {
         throw status(err?.message?.includes("Maximum") ? 409 : 422, err?.message || "Invalid command");
       }
     },
     {
+      params: sid,
       body: t.Object({
         trigger: t.String({ minLength: 1, maxLength: 64 }),
         type: t.Optional(t.Union([t.Literal("text"), t.Literal("webhook")])),
@@ -160,17 +189,17 @@ export const PanelController = new Elysia()
     },
   )
   .put(
-    "/panel/api/group-bot/commands/:id",
+    "/panel/api/sessions/:sid/group-bot/commands/:id",
     async ({ params, body }) => {
       try {
-        const command = await GroupBotService.updateCommand(params.id, body);
+        const command = await GroupBotService.updateCommand(sessionOr404(params.sid).id, params.id, body);
         return { message: "Command updated", command };
       } catch (err: any) {
         throw status(err?.message === "Command not found" ? 404 : 422, err?.message || "Invalid command");
       }
     },
     {
-      params: t.Object({ id: t.String() }),
+      params: t.Object({ sid: t.String(), id: t.String() }),
       body: t.Object({
         trigger: t.String({ minLength: 1, maxLength: 64 }),
         type: t.Optional(t.Union([t.Literal("text"), t.Literal("webhook")])),
@@ -187,17 +216,17 @@ export const PanelController = new Elysia()
     },
   )
   .delete(
-    "/panel/api/group-bot/commands/:id",
+    "/panel/api/sessions/:sid/group-bot/commands/:id",
     async ({ params }) => {
       try {
-        await GroupBotService.deleteCommand(params.id);
+        await GroupBotService.deleteCommand(sessionOr404(params.sid).id, params.id);
         return { message: "Command deleted" };
       } catch (err: any) {
         throw status(404, err?.message || "Command not found");
       }
     },
     {
-      params: t.Object({ id: t.String() }),
+      params: t.Object({ sid: t.String(), id: t.String() }),
     },
   )
   // API keys for the public /api routes. Verified by hash; plaintext also stored so admins can view it.
@@ -214,7 +243,8 @@ export const PanelController = new Elysia()
   .post(
     "/panel/api/api-keys",
     ({ body }) => {
-      const created = store.createKey(body.name.trim(), body.expiresAt ?? null, body.key || undefined);
+      if (!store.listCombos().some((c) => c.id === body.comboId)) throw status(422, "Combo not found");
+      const created = store.createKey(body.name.trim(), body.expiresAt ?? null, body.comboId, body.key || undefined);
       if (!created) throw status(409, "That key is already in use");
       return created;
     },
@@ -222,6 +252,7 @@ export const PanelController = new Elysia()
       body: t.Object({
         name: t.String({ minLength: 1, maxLength: 64 }),
         expiresAt: t.Optional(t.Nullable(t.Number())),
+        comboId: t.String({ minLength: 1 }),
         // Custom key: 16+ chars so it can't be guessed easily; printable, no spaces (sent in a header)
         key: t.Optional(t.Union([t.Literal(""), t.String({ minLength: 16, maxLength: 128, pattern: "^[\\x21-\\x7E]+$" })])),
       }),
@@ -235,6 +266,15 @@ export const PanelController = new Elysia()
       return { id: params.id, key };
     },
     { params: t.Object({ id: t.String() }) },
+  )
+  .put(
+    "/panel/api/api-keys/:id",
+    ({ params, body }) => {
+      if (!store.listCombos().some((c) => c.id === body.comboId)) throw status(422, "Combo not found");
+      if (!store.updateKey(params.id, body.name.trim(), body.comboId)) throw status(404, "API key not found");
+      return { message: "API key updated" };
+    },
+    { params: t.Object({ id: t.String() }), body: t.Object({ name: t.String({ minLength: 1, maxLength: 64 }), comboId: t.String({ minLength: 1 }) }) },
   )
   .delete(
     "/panel/api/api-keys/:id",
@@ -274,7 +314,11 @@ export const PanelController = new Elysia()
   )
   // Panel pages
   .get("/", file("./dist/index.html"))
-  .get("/session", file("./dist/index.html"))
-  .get("/chat-bot", file("./dist/index.html"))
+  .get("/sessions", file("./dist/index.html"))
+  .get("/sessions/*", file("./dist/index.html"))
+  .get("/combos", file("./dist/index.html"))
+  .get("/combos/*", file("./dist/index.html"))
   .get("/api-keys", file("./dist/index.html"))
-  .get("/admins", file("./dist/index.html"));
+  .get("/api-keys/*", file("./dist/index.html"))
+  .get("/admins", file("./dist/index.html"))
+  .get("/admins/*", file("./dist/index.html"));
