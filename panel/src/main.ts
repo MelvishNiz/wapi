@@ -3,7 +3,8 @@ import { createApp } from "vue";
 
 // @ts-ignore
 import App from "./App.vue";
+import { router } from "./router";
 
-const app = createApp(App);
+const app = createApp(App).use(router);
 
-app.mount("#app");
+router.isReady().then(() => app.mount("#app"));

@@ -8,16 +8,16 @@
       </div>
       <label class="block">
         <span class="label">Username</span>
-        <input v-model="username" class="field mt-1" autocomplete="username" required :minlength="setup ? 3 : 1" maxlength="64" autofocus>
+        <input v-model="username" class="field mt-1" autocomplete="username" placeholder="admin" required :minlength="setup ? 3 : 1" maxlength="64" autofocus>
       </label>
       <label class="block">
         <span class="label">Password</span>
-        <input v-model="password" type="password" class="field mt-1" :autocomplete="setup ? 'new-password' : 'current-password'" required :minlength="setup ? 8 : 1" maxlength="256">
+        <PasswordInput v-model="password" :autocomplete="setup ? 'new-password' : 'current-password'" :placeholder="setup ? 'Min. 8 characters' : 'Your password'" required :minlength="setup ? 8 : 1" maxlength="256" />
         <span v-if="setup" class="hint">At least 8 characters.</span>
       </label>
       <label v-if="setup" class="block">
         <span class="label">Confirm password</span>
-        <input v-model="confirmPassword" type="password" class="field mt-1" autocomplete="new-password" required>
+        <PasswordInput v-model="confirmPassword" autocomplete="new-password" placeholder="Repeat password" required />
       </label>
       <p v-if="error" class="text-sm text-danger-text" role="alert">{{ error }}</p>
       <button class="btn btn-primary w-full justify-center" type="submit" :disabled="busy">{{ setup ? "Create account" : "Sign in" }}</button>
@@ -29,6 +29,7 @@
 import axios from "axios";
 import { ref } from "vue";
 import logo from "../assets/logo.svg";
+import PasswordInput from "./PasswordInput.vue";
 
 const props = defineProps<{ setup: boolean }>();
 const username = ref("");

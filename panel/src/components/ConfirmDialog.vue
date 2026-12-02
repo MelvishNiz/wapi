@@ -12,5 +12,5 @@
 
 <script setup lang="ts">
 import { confirmState, settleConfirm } from "../confirm";
-import Modal from "./Modal.vue";
+import Modal from "./BaseModal.vue";
 </script>
