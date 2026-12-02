@@ -3,38 +3,8 @@ import Elysia from "elysia";
 import pkg from "../package.json";
 import { SessionAuthPlugin } from "./session-auth";
 
-const excludedPaths = [
-  "/",
-  "/*",
-  "/session",
-  "/panel/api/dashboard",
-  "/panel/api/status",
-  "/panel/sse",
-  "/panel/api/pairing-code",
-  "/panel/api/restart",
-  "/panel/api/logout",
-  "/panel/api/send-message",
-  "/panel/api/group-bot/commands",
-  "/panel/api/group-bot/commands/:id",
-  "/panel/api/group-bot/settings",
-  "/chat-bot",
-  "/api-keys",
-  "/admins",
-  "/panel/api/api-keys",
-  "/panel/api/api-keys/:id",
-  "/panel/api/api-keys/:id/key",
-  "/panel/api/api-keys/:id/regenerate",
-  "/panel/api/users",
-  "/panel/api/users/:id",
-  "/panel/api/users/:username/password",
-  "/setup",
-  "/login",
-  "/auth/me",
-  "/auth/setup",
-  "/auth/login",
-  "/auth/logout",
-  "/assets/*",
-];
+// Docs cover the public /api routes only
+const excludedPaths = /^(?!\/api\/)/;
 
 export const OpenApiPlugin = () =>
   new Elysia()
