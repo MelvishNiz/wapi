@@ -2,7 +2,7 @@
   <Modal v-if="current" wide :title="`Session “${displayName}”`" @close="close">
     <!-- Hero: who this session is and how it's doing -->
     <template #header>
-      <header class="session-hero -m-5 mb-0 border-b border-line p-5" :data-tone="status.tone" aria-live="polite">
+      <header class="session-hero -m-5 -mb-4 p-5" :data-tone="status.tone" aria-live="polite">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center">
           <div class="flex min-w-0 flex-1 items-center gap-4 pr-10 sm:pr-0">
             <div class="relative shrink-0">
