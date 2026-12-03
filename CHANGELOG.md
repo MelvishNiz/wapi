@@ -1,3 +1,15 @@
+# [1.8.0](https://github.com/MelvishNiz/wapi/compare/v1.7.0...v1.8.0) (2026-12-03)
+
+
+### Bug Fixes
+
+* **panel:** single-scroll modals with fixed header ([e55d546](https://github.com/MelvishNiz/wapi/commit/e55d546142589b39da7bb6510d093fcf2bacff08))
+
+
+### Features
+
+* **bot:** restrict commands to groups and add builtin /help ([4e5e19d](https://github.com/MelvishNiz/wapi/commit/4e5e19d90ad2c71c607c084c9e8d5c60a00a1e30))
+
 # [1.7.0](https://github.com/MelvishNiz/wapi/compare/v1.6.0...v1.7.0) (2026-12-02)
 
 
