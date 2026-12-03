@@ -124,7 +124,7 @@ const startSession = (id: string) => {
       const text = GroupBotService.getMessageText(message);
       if (!text.startsWith("/")) continue;
       // Commands are per session: only a bot that has the command claims it
-      const command = await GroupBotService.findCommand(id, text);
+      const command = await GroupBotService.findCommand(id, text, groupJid);
       if (!command) continue;
       if (hasProcessedCommand(message)) continue;
       if (!(await GroupBotService.isSenderAllowed(id, message))) continue;

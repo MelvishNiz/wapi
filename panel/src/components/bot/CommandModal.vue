@@ -1,5 +1,5 @@
 <template>
-  <Modal v-if="ready" wide :title="command ? `Edit ${command.trigger}` : 'New command'" description="Members type the trigger in any group. The bot answers with your reply." @close="editor?.requestClose()">
+  <Modal v-if="ready" wide :title="command ? `Edit ${command.trigger}` : 'New command'" description="Members type the trigger in a group. The bot answers with your reply. /help lists the commands a group can use." @close="editor?.requestClose()">
     <CommandEditor ref="editor" :command="command" :is-saving="saving" @close="close" @save="save" />
   </Modal>
 </template>

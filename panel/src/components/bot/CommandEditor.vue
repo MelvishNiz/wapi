@@ -159,10 +159,39 @@
               </span>
               <input v-model="form.exactMatch" type="checkbox" role="switch" class="switch">
             </label>
+            <fieldset class="text-sm">
+              <legend class="font-medium">Groups</legend>
+              <span class="flex items-center gap-2 text-xs text-muted">
+                {{ form.groups.length ? `${form.groups.length} selected` : "Leave all unchecked to allow every group." }}
+                <button v-if="form.groups.length" type="button" class="ml-auto font-medium text-accent underline underline-offset-2" @click="form.groups = []">Clear all</button>
+              </span>
+              <p v-if="groupsError" class="mt-2 text-xs text-warn-text">{{ groupsError }}</p>
+              <div v-if="loadingGroups" class="mt-2 space-y-2.5 rounded-md border border-line p-3" aria-busy="true" aria-label="Loading groups">
+                <div v-for="n in 4" :key="n" class="flex animate-pulse items-center gap-2">
+                  <span class="size-4 rounded bg-sunken"></span>
+                  <span class="h-3 rounded bg-sunken" :style="{ width: `${[60, 45, 70, 35][n - 1]}%` }"></span>
+                </div>
+              </div>
+              <p v-else-if="!groupsError && !groupOptions.length" class="mt-2 rounded-md border border-dashed border-line px-3 py-4 text-center text-xs text-muted">This session isn't in any group yet.</p>
+              <div v-else-if="groupOptions.length" class="mt-2 overflow-hidden rounded-md border border-line">
+                <label class="relative block border-b border-line">
+                  <span class="sr-only">Search groups</span>
+                  <i class="icon-[material-symbols--search-rounded] pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-faint"></i>
+                  <input v-model="groupQuery" type="search" class="w-full bg-transparent py-2 pr-2 pl-8 outline-none" placeholder="Search groups" @keydown.enter.prevent>
+                </label>
+                <div class="max-h-48 space-y-1.5 overflow-y-auto overscroll-contain p-2">
+                  <label v-for="group in filteredGroups" :key="group.id" class="flex min-w-0 items-center gap-2">
+                    <input v-model="form.groups" type="checkbox" class="check" :value="group.id">
+                    <span class="truncate">{{ group.name }}</span>
+                  </label>
+                  <p v-if="!filteredGroups.length" class="py-2 text-center text-xs text-muted">No group matches “{{ groupQuery }}”.</p>
+                </div>
+              </div>
+            </fieldset>
           </div>
         </div>
 
-      <aside class="flex flex-col overflow-hidden rounded-lg border border-line bg-canvas lg:sticky lg:top-4" aria-label="Preview">
+      <aside class="flex flex-col overflow-hidden rounded-lg border border-line bg-canvas lg:sticky lg:top-5" aria-label="Preview">
         <header class="flex items-center gap-3 border-b border-line bg-sunken px-3 py-2.5">
           <span class="grid size-8 shrink-0 place-items-center rounded-full bg-raised text-muted" aria-hidden="true"><i class="icon-[material-symbols--group-rounded] text-lg"></i></span>
           <span class="min-w-0">
@@ -212,7 +241,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref } from "vue";
+import axios from "axios";
+import { computed, nextTick, onMounted, reactive, ref } from "vue";
+import { useRoute } from "vue-router";
 import { paramNames, previewReply, SAMPLE_VARIABLES } from "./preview";
 import type { GroupBotCommand, GroupBotCommandPayload, WebhookQueryParam } from "./types";
 
@@ -249,6 +280,28 @@ const form = reactive<GroupBotCommandPayload>({
   webhookReply: true,
   enabled: true,
   exactMatch: false,
+  groups: [],
+});
+
+// Groups this session is in; selected groups the bot has left still show by ID so they can be unchecked
+const route = useRoute();
+const groups = ref<{ id: string; name: string }[]>([]);
+const groupsError = ref("");
+const loadingGroups = ref(true);
+const groupQuery = ref("");
+const groupOptions = computed(() => [...groups.value, ...form.groups.filter((id) => !groups.value.some((g) => g.id === id)).map((id) => ({ id, name: id }))]);
+const filteredGroups = computed(() => {
+  const q = groupQuery.value.trim().toLowerCase();
+  return q ? groupOptions.value.filter((g) => `${g.name} ${g.id}`.toLowerCase().includes(q)) : groupOptions.value;
+});
+onMounted(async () => {
+  try {
+    groups.value = (await axios.get(`/panel/api/sessions/${encodeURIComponent(String(route.params.sid))}/groups`)).data.groups || [];
+  } catch (error: any) {
+    groupsError.value = error?.response?.data || "Failed to load groups";
+  } finally {
+    loadingGroups.value = false;
+  }
 });
 
 const canSave = computed(() => {
@@ -305,6 +358,7 @@ const resetForm = () => {
     webhookReply: false,
     enabled: true,
     exactMatch: false,
+    groups: [],
   } satisfies GroupBotCommandPayload);
   activeTemplateTarget.value = { type: "body" };
   showVariableAutocomplete.value = false;
@@ -328,6 +382,7 @@ const loadCommand = (command: GroupBotCommand | null) => {
     webhookReply: command.webhookReply ?? true,
     enabled: command.enabled,
     exactMatch: command.exactMatch,
+    groups: [...(command.groups || [])],
   } satisfies GroupBotCommandPayload);
   resetJsonHistory();
 };

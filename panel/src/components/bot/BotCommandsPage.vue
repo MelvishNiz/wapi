@@ -47,6 +47,7 @@
             </span>
             <span class="flex min-w-0 items-center gap-2 text-sm">
               <span class="truncate" :class="command.enabled ? 'text-muted' : 'text-faint'">{{ summary(command) }}</span>
+              <span v-if="command.groups.length" class="shrink-0 rounded border border-line px-1.5 text-xs text-muted">{{ command.groups.length }} {{ command.groups.length === 1 ? "group" : "groups" }}</span>
               <span v-if="command.exactMatch" class="shrink-0 rounded border border-line px-1.5 text-xs text-muted">Exact</span>
               <span v-if="command.type === 'webhook' && !command.webhookReply" class="shrink-0 rounded bg-warn-soft px-1.5 text-xs text-warn-text">No reply</span>
             </span>
@@ -142,6 +143,7 @@ const toPayload = (command: GroupBotCommand): GroupBotCommandPayload => ({
   webhookReply: command.webhookReply,
   enabled: command.enabled,
   exactMatch: command.exactMatch,
+  groups: command.groups,
 });
 const toggleCommand = async (command: GroupBotCommand) => {
   const enabled = !command.enabled;

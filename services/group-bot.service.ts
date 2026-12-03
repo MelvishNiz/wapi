@@ -17,6 +17,8 @@ export type GroupBotCommand = {
   webhookReply: boolean;
   enabled: boolean;
   exactMatch: boolean;
+  // Group JIDs allowed to use it; empty = every group
+  groups: string[];
   createdAt: string;
   updatedAt: string;
 };
@@ -43,6 +45,7 @@ export type GroupBotCommandInput = {
   webhookReply?: boolean;
   enabled?: boolean;
   exactMatch?: boolean;
+  groups?: string[];
 };
 
 type GroupBotStore = {
@@ -84,6 +87,7 @@ const fallbackCommands: GroupBotCommand[] = [
     webhookReply: true,
     enabled: true,
     exactMatch: true,
+    groups: [],
     createdAt: new Date(0).toISOString(),
     updatedAt: new Date(0).toISOString(),
   },
@@ -196,6 +200,8 @@ function validateInput(input: GroupBotCommandInput) {
   const webhookUrl = normalizeWebhookUrl(type, input.webhookUrl);
   const webhookBody = input.webhookBody?.trim() || "";
   const webhookQuery = normalizeWebhookQuery(input.webhookQuery);
+  const groups = [...new Set((input.groups || []).map((group) => group.trim()).filter(Boolean))];
+  if (groups.some((group) => !group.endsWith("@g.us"))) throw new Error("Group ID is invalid");
   if (trigger.length > 64) throw new Error("Trigger must be 64 characters or fewer");
   if (type === "text" && !response) throw new Error("Response is required");
   if (response.length > 4000) throw new Error("Response must be 4000 characters or fewer");
@@ -214,6 +220,7 @@ function validateInput(input: GroupBotCommandInput) {
     webhookReply: input.webhookReply ?? true,
     enabled: input.enabled ?? true,
     exactMatch: input.exactMatch ?? true,
+    groups,
   };
 }
 
@@ -221,8 +228,14 @@ function findDuplicate(commands: GroupBotCommand[], input: Pick<GroupBotCommand,
   return commands.find((command) => command.id !== exceptId && command.trigger === input.trigger);
 }
 
+const HELP_ID = "builtin-help";
+
+function allowedIn(command: GroupBotCommand, groupJid: string) {
+  return command.enabled && (command.groups.length === 0 || command.groups.includes(groupJid));
+}
+
 function commandMatches(command: GroupBotCommand, ctx: CommandContext) {
-  if (!command.enabled) return false;
+  if (!allowedIn(command, ctx.groupJid)) return false;
   if (getNamedCommandParams(command, ctx.text)) return true;
 
   const text = ctx.text.toLowerCase();
@@ -392,6 +405,16 @@ async function executeWebhook(command: GroupBotCommand, ctx: CommandContext) {
   return reply || renderResponse(command.response, { ...ctx, command });
 }
 
+// User command first; else builtin /help listing what this group may use
+export function matchCommand(commands: GroupBotCommand[], text: string, groupJid: string): GroupBotCommand | undefined {
+  const command = commands.find((c) => commandMatches(c, { text, groupJid } as CommandContext));
+  if (command || text.toLowerCase().split(/\s+/)[0] !== "/help") return command;
+
+  const lines = commands.filter((c) => allowedIn(c, groupJid)).map((c) => `• \`${c.trigger}\`${c.description ? ` _${c.description}_` : ""}`);
+  const response = lines.length ? ["*Available commands*", "", ...lines].join("\n") : "_No commands available in this group._";
+  return { ...fallbackCommands[0]!, id: HELP_ID, trigger: "/help", description: "", response };
+}
+
 export const GroupBotService = {
   getMessageText,
 
@@ -406,6 +429,7 @@ export const GroupBotService = {
         webhookBody: command.webhookBody || "",
         webhookQuery: Array.isArray(command.webhookQuery) ? command.webhookQuery : [],
         webhookReply: command.webhookReply ?? true,
+        groups: Array.isArray(command.groups) ? command.groups : [],
       }))
       .sort((a, b) => a.trigger.localeCompare(b.trigger));
   },
@@ -484,14 +508,16 @@ export const GroupBotService = {
     await writeStore(sid, { ...store, commands: nextCommands });
   },
 
-  // Enabled command of this session matching the message text
-  async findCommand(sid: string, text: string) {
-    return (await this.listCommands(sid)).find((command) => commandMatches(command, { text } as CommandContext));
+  // Enabled command of this session allowed in groupJid and matching the message text
+  async findCommand(sid: string, text: string, groupJid: string) {
+    return matchCommand(await this.listCommands(sid), text, groupJid);
   },
 
   async buildReply(command: GroupBotCommand, message: WAMessage, groupJid: string, metadata: GroupMetadata) {
     const text = getMessageText(message);
     const ctx = { message, groupJid, metadata, text };
+    // Help text is prebuilt; rendering would eat {param} placeholders in triggers
+    if (command.id === HELP_ID) return { command, text: command.response };
 
     return {
       command,

@@ -156,6 +156,16 @@ export const PanelController = new Elysia()
     { params: t.Object({ id: t.String() }) },
   )
   .get("/panel/api/sessions/:sid/group-bot/commands", async ({ params }) => ({ commands: await GroupBotService.listCommands(sessionOr404(params.sid).id) }), { params: sid })
+  .get(
+    "/panel/api/sessions/:sid/groups",
+    async ({ params }) => {
+      const s = sessionOr404(params.sid);
+      if (!s.sock.user) throw status(409, "Session is not connected");
+      const groups = Object.values(await s.sock.groupFetchAllParticipating()).map((g) => ({ id: g.id, name: g.subject || g.id }));
+      return { groups: groups.sort((a, b) => a.name.localeCompare(b.name)) };
+    },
+    { params: sid },
+  )
   .get("/panel/api/sessions/:sid/group-bot/settings", async ({ params }) => ({ settings: await GroupBotService.getSettings(sessionOr404(params.sid).id) }), { params: sid })
   .put(
     "/panel/api/sessions/:sid/group-bot/settings",
@@ -195,6 +205,7 @@ export const PanelController = new Elysia()
         webhookReply: t.Optional(t.Boolean()),
         enabled: t.Optional(t.Boolean()),
         exactMatch: t.Optional(t.Boolean()),
+        groups: t.Optional(t.Array(t.String())),
       }),
     },
   )
@@ -222,6 +233,7 @@ export const PanelController = new Elysia()
         webhookReply: t.Optional(t.Boolean()),
         enabled: t.Optional(t.Boolean()),
         exactMatch: t.Optional(t.Boolean()),
+        groups: t.Optional(t.Array(t.String())),
       }),
     },
   )

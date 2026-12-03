@@ -18,6 +18,7 @@ export type GroupBotCommand = {
   webhookReply: boolean;
   enabled: boolean;
   exactMatch: boolean;
+  groups: string[];
   createdAt: string;
   updatedAt: string;
 };
