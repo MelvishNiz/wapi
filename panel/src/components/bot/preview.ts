@@ -3,15 +3,15 @@ import type { GroupBotCommandPayload } from "./types";
 // Stand-in group data so the preview reads like a real reply
 export const SAMPLE_VARIABLES: Record<string, string> = {
   sender: "6281234567890@s.whatsapp.net",
-  group_name: "Tim Sales",
+  group_name: "Sales Team",
   group_id: "120363025246125486@g.us",
   participant_count: "24",
   admin_count: "3",
-  description: "Koordinasi harian tim sales",
+  description: "Daily sales team sync",
   owner: "6281111111111@s.whatsapp.net",
-  created_at: "1 Des 2026, 09.00",
-  edit_mode: "Semua peserta",
-  message_mode: "Semua peserta",
+  created_at: "Dec 1, 2026, 9:00 AM",
+  edit_mode: "All members",
+  message_mode: "All members",
 };
 
 export const paramNames = (trigger: string) => Array.from(trigger.matchAll(/\{([a-z][a-z0-9_]*)\}/gi), (match) => match[1] as string);

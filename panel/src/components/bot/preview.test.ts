@@ -3,7 +3,7 @@ import { previewReply } from "./preview";
 
 test("previewReply matches like the server and fills variables", () => {
   const named = { trigger: "/report {date}", exactMatch: true, response: "{date} for {group_name} ({param_1}) {missing}" };
-  expect(previewReply(named, "/report 2026-12-01")).toEqual({ matches: true, reply: "2026-12-01 for Tim Sales (2026-12-01) {missing}" });
+  expect(previewReply(named, "/report 2026-12-01")).toEqual({ matches: true, reply: "2026-12-01 for Sales Team (2026-12-01) {missing}" });
   expect(previewReply(named, "/report").matches).toBe(false);
   expect(previewReply(named, "/report a b").matches).toBe(false);
   expect(previewReply({ ...named, exactMatch: false }, "/report a b").matches).toBe(true);

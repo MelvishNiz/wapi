@@ -119,7 +119,7 @@
                 id="cmd-response"
                 v-model="form.response"
                 class="field min-h-32 resize-y"
-                :placeholder="form.type === 'webhook' ? 'Used when the webhook returns no text' : 'Halo {sender}, laporan untuk {date} sedang diproses.'"
+                :placeholder="form.type === 'webhook' ? 'Used when the webhook returns no text' : 'Hi {sender}, the report for {date} is being prepared.'"
                 maxlength="4000"
                 :required="form.type === 'text'"
                 :disabled="form.type === 'webhook' && !form.webhookReply"
