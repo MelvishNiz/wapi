@@ -29,7 +29,7 @@
     "@headlessui/vue": "1.7.23",
     "@tailwindcss/vite": "^4.3.5",
     "axios": "^1.21.1",
-    "baileys": "^7.0.0",
+    "baileys": "^7.0.1",
     "elysia": "^1.4.32",
     "event-source-polyfill": "^1.0.31",
     "libphonenumber-js": "^1.13.17",
